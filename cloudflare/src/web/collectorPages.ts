@@ -53,13 +53,18 @@ export const collectorPages:Record<string,SitePage> = {
     ]
   },
   [banknoteAppPath]:{
-    label:'Banknote inventory',title:'Banknote inventory app for iPhone and iPad',
-    seoTitle:'Banknote Inventory App for iPhone & iPad | NumiAgent',
-    description:'Catalog your paper money on iPhone and iPad. Keep both photos with each note, search by issuer or denomination, and export your inventory as a CSV.',
-    breadcrumbParent,lastModified,
+    label:'Banknote inventory',title:'Banknote identifier app for iPhone and iPad',
+    seoTitle:'Banknote Identifier App & Paper Money Inventory | NumiAgent',
+    description:'Identify and catalog paper money from a photo. See which details NumiAgent read from an 1896 silver certificate, then try your own note on iPhone or iPad.',
+    breadcrumbParent,lastModified:'2026-11-29',
     launchActions:true,
-    image:{path:'/launch-media/ipad-collection.jpg',alt:'The NumiAgent iPad collection and specimen shown side by side'},
+    image:{path:'/collector-guides/1896-five-dollars.jpg',alt:'Face of the 1896 United States five-dollar silver certificate'},
     sections:[
+      {title:'What the scanner read on a five-dollar silver certificate',paragraphs:[
+        'We sent the face of this historical note through NumiAgent’s optional online search. It returned United States as the issuer and 5 Silver Dollars as the denomination. The series, year and signatures came back blank.',
+        'The source identifies the note as the 1896 series. A collector can enter that date after checking the reference. A blank series is a useful reminder to check before distinguishing similar issues.'
+      ],figure:{src:'/collector-guides/banknote-result.jpg',width:846,height:229,alt:'NumiAgent record showing United States, 5 Silver Dollars and a blank Year or period field',caption:'The actual identification fields in a demonstration web collection. The reference supplies the series date separately.'},links:[{href:'https://commons.wikimedia.org/wiki/File:5_Silver_US_Dollars_1896.jpg',label:'Inspect the public-domain note'},{href:'/blog/catalog-banknote-collection',label:'Catalog a banknote collection'}]},
+      {title:'The note used in the scan',figure:{src:'/collector-guides/1896-five-dollars.jpg',width:640,height:277,alt:'Face of the Series of 1896 United States five-dollar silver certificate',caption:'The public-domain source photograph used for the identification above.'},paragraphs:[]},
       {title:'Give each note one searchable record',paragraphs:[
         'Photograph both sides with all four corners visible. Save the issuer, denomination and date or series with the images. Add a catalog reference when you have one. Keep similar notes as separate records so each physical note retains its own photos and history.'
       ],links:[{href:'/blog/catalog-banknote-collection',label:'How to catalog a paper money collection'},photoGuide]},

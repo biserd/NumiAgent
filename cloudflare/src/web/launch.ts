@@ -2,7 +2,7 @@ export const appStoreUrl = 'https://apps.apple.com/app/id6835208218'
 export const launchEmailPath = '/launch-email'
 export const iosLandingPath = '/coin-collection-app-iphone'
 
-export type MarketingEvent = 'launch_signup' | 'app_store_click' | 'web_catalog_click'
+export type MarketingEvent = 'inventory_download' | 'launch_signup' | 'app_store_click' | 'web_catalog_click'
 type AnalyticsWindow = Window & {gtag?:(...args:unknown[])=>void}
 
 export function trackMarketing(event:MarketingEvent) {

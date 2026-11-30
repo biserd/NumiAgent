@@ -77,9 +77,9 @@ test('Wrangler end to end: bulk ingestion, tenant isolation, sale evidence, Roma
     for(const issue of ['Too many photos to sort?','Stuck on an unfamiliar piece?','Unsure what it’s worth?','What’s still missing?']){
       assert.ok(landing.includes(issue),issue)
     }
-    for(const [path,heading] of [['/about','About NumiAgent'],['/features','NumiAgent features'],['/terms','Terms of Service'],['/privacy','Privacy Policy'],['/help','Collector guide'],['/contact','Contact NumiAgent'],
+    for(const [path,heading] of [['/about','About NumiAgent'],['/features','Coin collection software for your web inventory'],['/terms','Terms of Service'],['/privacy','Privacy Policy'],['/help','Collector guide'],['/contact','Contact NumiAgent'],
       ['/developers','NumiAgent for developers'],['/developers/access','API and MCP access'],['/developers/api','REST API guide'],['/developers/mcp','MCP connection guide'],
-      ['/coin-collection-app-iphone','Coin collection app for iPhone and iPad'],['/identify-coin-from-photo','Identify a coin from a photo'],['/banknote-inventory-app','Banknote inventory app for iPhone and iPad']]){
+      ['/coin-collection-app-iphone','Coin collection app for iPhone and iPad'],['/identify-coin-from-photo','Identify a coin from a photo'],['/banknote-inventory-app','Banknote identifier app for iPhone and iPad']]){
       const response=await fetch(base+path)
       assert.equal(response.status,200)
       const markup=await response.text()
@@ -90,7 +90,7 @@ test('Wrangler end to end: bulk ingestion, tenant isolation, sale evidence, Roma
     assert.ok(!sitemap.includes('<loc>https://numiagent.com/app'))
     for (const path of ['/coin-collection-app-iphone','/identify-coin-from-photo','/banknote-inventory-app']) {
       const markup=await (await fetch(base+path)).text()
-      assert.ok(sitemap.includes('<loc>https://numiagent.com'+path+'</loc><lastmod>2026-11-22</lastmod>'))
+      assert.ok(sitemap.includes('<loc>https://numiagent.com'+path+'</loc><lastmod>'+(path==='/banknote-inventory-app'?'2026-11-29':'2026-11-22')+'</lastmod>'))
       assert.match(markup,/<nav[^>]*aria-label="Breadcrumb"[^>]*>.*?href="\/features"/s)
       assert.match(markup,/"@type":"BreadcrumbList"/)
       assert.ok(markup.includes('rel="canonical" href="https://numiagent.com'+path+'"'))
@@ -107,14 +107,14 @@ test('Wrangler end to end: bulk ingestion, tenant isolation, sale evidence, Roma
     const rss=await feed.text()
     for(const path of new Set(posts)){
       const tools=path==='/blog/best-numismatic-tools-and-iphone-apps'
-      const modified=tools ? '2026-11-22' : '2026-11-15'
+      const modified='2026-11-29'
       assert.ok(sitemap.includes('<loc>https://numiagent.com'+path+'</loc><lastmod>'+modified+'</lastmod>'))
       assert.ok(rss.includes('<guid>https://numiagent.com'+path+'</guid>'))
       const article=await fetch(base+path)
       assert.equal(article.status,200)
       const markup=await article.text()
       const isNew=['/blog/identify-roman-coins','/blog/catalog-banknote-collection'].includes(path)
-      const published=tools ? modified : isNew ? '2026-11-15' : '2026-11-14'
+      const published=tools ? '2026-11-22' : isNew ? '2026-11-15' : '2026-11-14'
       assert.ok(markup.includes('<time datetime="'+published+'">'))
       assert.match(markup,/id="app" data-rendered="server"/)
       assert.match(markup,/"@type":"BlogPosting"/)
@@ -125,6 +125,18 @@ test('Wrangler end to end: bulk ingestion, tenant isolation, sale evidence, Roma
       assert.match(articleBody,/<p>(?:(?!<\/p>).)*<a href="\/features#[a-z-]+"/s)
       const peers=new Set(Array.from(articleBody.matchAll(/href="(\/blog\/[^"]+)"/g),match=>match[1]))
       assert.ok(peers.size>=2 && [...peers].every(peer=>peer!==path && posts.includes(peer)))
+    }
+    const catalogGuide=await (await fetch(base+'/blog/start-a-digital-coin-catalog')).text()
+    assert.match(catalogGuide,/<title>How to Catalog a Coin Collection \+ Free Spreadsheet<\/title>/)
+    assert.match(catalogGuide,/id="spreadsheet"/)
+    for(const format of ['xlsx','csv']){
+      const path='/downloads/coin-inventory.'+format
+      assert.ok(catalogGuide.includes('href="'+path+'"'))
+      const download=await fetch(base+path)
+      assert.equal(download.status,200)
+      assert.match(download.headers.get('content-disposition'),/attachment/)
+      if(format==='csv')assert.match(await download.text(),/EX-001-front\.jpg/)
+      else assert.equal(Buffer.from(await download.arrayBuffer()).subarray(0,2).toString(),'PK')
     }
     const manageLaunch=await fetch(base+'/launch-email')
     assert.equal(manageLaunch.headers.get('cache-control'),'no-store')

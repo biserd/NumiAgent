@@ -5,6 +5,7 @@ import { toolsGuide } from './toolsGuide'
 
 const published = '2026-11-14'
 const updated = '2026-11-15'
+const guideRevision = '2026-11-29'
 const photography = '/blog/photograph-coins-and-banknotes'
 const catalog = '/blog/start-a-digital-coin-catalog'
 const auctionPrices = '/blog/compare-coin-auction-prices'
@@ -20,12 +21,17 @@ export const blogPosts:Post[] = [
   toolsGuide,
   {
     path:photography,
+    image:{path:'/collector-guides/coin-photo-comparison.jpg',alt:'A comparison of clear and obscured lettering on the same coin'},
     guideLabel:'Coin and banknote photography',
     seoTitle:'How to Photograph Coins and Banknotes | NumiAgent',
     label:'Photography',title:'How to photograph coins and banknotes for your catalog',
-    article:{topic:'Photography',published,updated,related:[catalog,romanCoins,toolsGuidePath]},
+    article:{topic:'Photography',published,updated:guideRevision,related:[catalog,romanCoins,toolsGuidePath]},
     description:'Capture both sides, keep inscriptions readable, and process a batch without losing track of which images belong together.',
     sections:[
+      {title:'How to take pictures of coins with your phone',paragraphs:[
+        'Place your phone parallel to the coin and tap the legend to focus. Take a frame under direct light. Then put a diffuser between a cool lamp and the coin and take the same frame again. Enlarge the letters in both photos. Use whichever exposure shows the relief and the marks you need.',
+        'If the letters look doubled or soft, support the phone and use its timer. Keep the full image of each side alongside any detail crop.'
+      ],figure:{src:'/collector-guides/caesar-elephant.jpg',width:800,height:388,display:'lighting',alt:'Comparison of the CAESAR legend with glare, blur and unobscured detail',caption:'These simulated defects use the same CNG photograph. Compare the letters beneath the elephant in each view.'},links:[{href:'/identify-coin-from-photo',label:'Identify a coin from your two photos'},{href:'https://commons.wikimedia.org/wiki/File:CaesarElephant.jpg',label:'Original photo by Classical Numismatic Group, Inc.'},{href:'https://creativecommons.org/licenses/by-sa/2.5/',label:'Photo and illustrative treatments licensed CC BY-SA 2.5'}]},
       {title:'Set up once for the whole batch',paragraphs:[
         'Use a plain, matte background and a steady phone or camera. Start with one diffused light from the side. Move the light until the legend and relief are both readable, then take a test shot and check it at full size. A slight change in the angle of the light can help with a worn inscription. Reposition the light before tilting the coin or camera.',
         'Choose a background that separates the edges of the object from the surface underneath. With banknotes, keep the camera square to the paper and include all four corners. If a note is fragile, put it on a clean support and photograph it as it sits. Keep holders in place when they are doing a better job of protecting the item than a new photo would justify.',
@@ -53,12 +59,18 @@ export const blogPosts:Post[] = [
   },
   {
     path:catalog,
+    image:{path:'/collector-guides/catalog.jpg',alt:'A searchable web coin inventory'},
     guideLabel:'Digital coin catalog',
-    seoTitle:'How to Catalog a Coin Collection | NumiAgent',
-    label:'Cataloging',title:'How to start a digital coin and banknote catalog',
-    article:{topic:'Cataloging',published,updated,related:[photography,banknotes,toolsGuidePath]},
-    description:'Build a digital coin collection inventory with fields for photos, references, provenance, condition, and purchase records you can search and export.',
+    seoTitle:'How to Catalog a Coin Collection + Free Spreadsheet',
+    label:'Cataloging',title:'How to Catalog a Coin Collection + Free Spreadsheet',
+    article:{topic:'Cataloging',published,updated:guideRevision,related:[photography,banknotes,toolsGuidePath]},
+    description:'Download a free coin inventory spreadsheet for Excel or CSV. Follow one filled example, then catalog your coins by year, mint, grade, reference and photos.',
     sections:[
+      {id:'spreadsheet',title:'Download the free coin inventory spreadsheet',paragraphs:[
+        'Use Excel for a formatted, filterable table or CSV for Google Sheets, Numbers and other tools. Both files contain the same columns and one filled example. Replace that row with your first coin or add your own rows beneath it.',
+        'EX-001 is a sample 1964 Denver Jefferson nickel. Its denomination is 5 cents, its mint is Denver and its reference is Numista N#44. The example records a collector’s observation of circulation. Measurements, purchase price and acquisition date stay empty until you have evidence.'
+      ],links:[{href:'/downloads/coin-inventory.xlsx',label:'Download Excel workbook (.xlsx)'},{href:'/downloads/coin-inventory.csv',label:'Download CSV (.csv)'}]},
+      {title:'Keep both sides with the record',paragraphs:['Name the photos with the same inventory ID, such as EX-001-front.jpg and EX-001-back.jpg. The spreadsheet stores filenames. In the web catalog you can keep both images inside the record.'],figure:{src:'/collector-guides/catalog.jpg',width:1250,height:1301,alt:'Six photographed records in a searchable web collection',caption:'The same inventory idea in NumiAgent’s web catalog, illustrated with a demonstration collection.'},links:[{href:'/app#collection',label:'Open the web catalog'},{href:iosLandingPath,label:'Scan a coin on iPhone or iPad'}]},
       {title:'Start with a small representative batch',paragraphs:[
         'Pick one tray, folder, or envelope and add a few pieces that show the range of your collection. Include something easy to identify and something that needs research. That will tell you which fields you actually use before you spend an afternoon entering data.',
         'Start with a short title, denomination, issuer, approximate date and both sides. Add a catalog reference when you have one. For a coin, weight and diameter can help when the type is hard to distinguish. For a banknote, a series designation, issuer and signatures can be more useful than a long description of the design.',
@@ -89,10 +101,11 @@ export const blogPosts:Post[] = [
   },
   {
     path:auctionPrices,
+    image:{path:'/collector-guides/valuations.jpg',alt:'Example of a valuation with sale evidence'},
     guideLabel:'Coin auction prices realized',
     seoTitle:'Compare Coin Auction Prices Realized | NumiAgent',
     label:'Valuation',title:'How to compare coin auction prices using sold lots',
-    article:{topic:'Valuation',published,updated,related:[catalog,romanCoins]},
+    article:{topic:'Valuation',published,updated:guideRevision,related:[catalog,romanCoins]},
     description:'Compare coin auction prices realized using sold lots, exact type references, condition, hammer prices, buyer’s premiums, and original currencies.',
     sections:[
       {title:'Start with the actual sale',paragraphs:[
@@ -100,11 +113,17 @@ export const blogPosts:Post[] = [
         'When the lot includes several pieces, keep it separate from sales of individual coins. Splitting the price evenly across a group assumes that every piece contributed the same value.',
         {before:'Keep the original lot link with the ',link:{href:'/features#valuation',label:'comparable sales in your catalog'},after:' so you can check what sold and which charges were included.'}
       ]},
+      {title:'Worked example from a Caesar denarius sale',paragraphs:[
+        'On February 16, 2005, Classical Numismatic Group sold lot 67 in Electronic Auction 108. The coin was a silver Caesar elephant denarius, Crawford 443/1. CNG described it as near Very Fine with toning and an off-center reverse.',
+        'Record USD 225 as the hammer price. The USD 200 figure was the presale estimate. CNG explicitly excludes the buyer’s fee from the realized price. Leave the all-in total blank unless you have the fee evidence.',
+        'This is a historical transaction for one specimen. To value a coin today, look for recent sales of the same issue in comparable condition. For example, our 1964-D Jefferson nickel check returned grade-guide figures and zero recorded sales for that exact issue. In that case, keep the guide estimate labeled and leave the sold-price range empty.'
+      ],links:[{href:'https://www.cngcoins.com/Coin.aspx?CoinID=61677',label:'Read CNG’s original lot and price'},{href:'https://www.acsearch.info/auctions.html?company=30',label:'Check the electronic auction date'},{href:'https://github.com/biserd/NumiAgent/pull/26',label:'See the exact-issue nickel check'},{href:romanCoins,label:'Identify the elephant denarius'}]},
       {title:'Compare the things that drove the price',paragraphs:[
         'Match the type, denomination, metal, and reference first. Then compare condition, strike, centering, surface issues, and the legibility of the design. Two coins that share a reference can draw very different bids. A documented pedigree can matter too, especially if it is unusual for that type.',
         'Save a few relevant results across different sales. If one result sits far apart, record the reason you included it or kept it out. An old result or a grade mismatch can still be useful context when it’s clearly labeled.',
         {before:'For an ancient imperial coin with an uncertain reverse, ',link:{href:romanCoins,label:'verify the Roman coin type'},after:' before using an exact-reference sale to estimate its value.'}
       ]},
+      {title:'When two auction results give different answers',paragraphs:['Look up the catalog reference before using a hammer price. The next two examples are different types, have different sale dates and cannot on their own support a current range. NumiAgent requires three distinct recent, strong matches at a comparable grade for its account valuation range.'],figure:{src:'/collector-guides/valuations.jpg',width:910,height:909,alt:'Web valuation screen showing a range and its sale evidence',caption:'Demonstration portfolio with illustrative prices. The worked example below uses the actual linked auction records.'}},
       {title:'Worked example using two published Trajan denarius sales',paragraphs:[
         'Classical Numismatic Group reported a USD 475 hammer for Electronic Auction 477, lot 472, on September 23, 2020. The lot was RIC II 189, a Rome-mint Trajan denarius with seated Pax and a kneeling figure, cataloged as Good VF. The lot states an 18% buyer’s fee. Applying that fee gives USD 560.50 before any taxes, shipping, or other charges.',
         'Electronic Auction 615, lot 654, sold for a USD 275 hammer on August 12, 2026. This Rome-mint Trajan denarius was RIC II 293 with Trajan’s Column, cataloged as Near VF with scratches. At the 20% fee stated for that auction, the price including premium was USD 330 before other charges.',
@@ -125,13 +144,14 @@ export const blogPosts:Post[] = [
   },
   {
     path:checklist,
+    image:{path:'/collector-guides/checklists.jpg',alt:'Checklist slots in a demonstration Roman collection'},
     guideLabel:'Roman emperor coin checklist',
     seoTitle:'Roman Emperor Coin Checklist | NumiAgent',
     label:'Collecting goals',title:'How to build a Roman emperor coin checklist',
-    article:{topic:'Collecting goals',published,updated,related:[romanCoins,auctionPrices]},
+    article:{topic:'Collecting goals',published,updated:guideRevision,related:[romanCoins,auctionPrices]},
     description:'Set a scope for your Roman collection, define what counts as a match, and keep a source-backed record of the rulers you still need.',
     sections:[
-      {title:'Decide what the set covers',paragraphs:[
+      {title:'Decide what the set covers',figure:{src:'/collector-guides/checklists.jpg',width:1250,height:1410,alt:'Owned and missing slots in a web checklist',caption:'A sample Roman checklist in NumiAgent. Open an empty slot to see what is still missing.'},paragraphs:[
         '“One coin per emperor” can mean a short run or a lifetime project. Pick a period or group you can describe in a sentence. Decide whether a coin needs to show the ruler, name them in the inscription, or simply have been issued under their authority. Write down how you’ll treat provincial issues, posthumous issues, and uncertain attributions.',
         {before:'Start with a ',link:{href:'/features#checklists',label:'first-century Roman emperor checklist'},after:' in NumiAgent and edit it to suit your goal. If you want only silver coins or a particular mint, write that into the rule so the checklist reflects the pieces you actually intend to collect.'}
       ]},
@@ -156,12 +176,17 @@ export const blogPosts:Post[] = [
   },
   {
     path:romanCoins,
+    image:{path:'/collector-guides/caesar-elephant.jpg',alt:'Both faces of a Roman Republican elephant denarius by CNG'},
     guideLabel:'Roman coin identification',
-    seoTitle:'How to Identify a Roman Coin | NumiAgent',
+    seoTitle:'Roman Coin Identification by Legend and Design | NumiAgent',
     label:'Identification',title:'How to identify a Roman coin from its legend and mint mark',
-    article:{topic:'Identification',published:updated,related:[photography,checklist,toolsGuidePath]},
+    article:{topic:'Identification',published:updated,updated:guideRevision,related:[photography,checklist,toolsGuidePath]},
     description:'Identify a Roman coin step by step using both sides, visible inscriptions, the reverse design, mint marks, measurements, and catalog references.',
     sections:[
+      {title:'Roman coin identification in practice',paragraphs:[
+        'Read the elephant side first. Below the animal is CAESAR. Turn the coin over and look for the group of priestly implements, including a ladle and a priest’s cap. The combination identifies Caesar’s silver denarius, Crawford 443/1, dated 49–48 BC.',
+        'An elephant alone is ambiguous. A denarius of Q. Caecilius Metellus Pius Scipio also shows an elephant, but pairs it with a head of Jupiter. If the other face or the letters are unreadable, record the elephant as an observation and leave the exact type open.'
+      ],figure:{src:'/collector-guides/caesar-elephant.jpg',width:800,height:388,display:'roman',alt:'Both faces of Caesar’s elephant denarius with CAESAR below the elephant and priestly implements on the other side',caption:'Classical Numismatic Group, Inc. The numbers mark the legend (1) and the implements (2). Photograph and annotations licensed CC BY-SA 2.5.'},links:[{href:'https://numismatics.org/crro/id/rrc-443.1',label:'Caesar denarius, Crawford 443/1'},{href:'https://numismatics.org/crro/id/rrc-459.1',label:'Compare the elephant and Jupiter type'},{href:'https://commons.wikimedia.org/wiki/File:CaesarElephant.jpg',label:'Original CNG photograph'},{href:'https://creativecommons.org/licenses/by-sa/2.5/',label:'CC BY-SA 2.5 license'},{href:photoIdPath,label:'Check your own coin photos'}]},
       {title:'Start with the evidence on the coin',paragraphs:[
         'Write down the letters you can read, describe the portrait and reverse design, and record the weight in grams and widest diameter in millimeters. Keep those observations with two photographs. Use a separate detail image for letters or marks that disappear in the full view.',
         {before:'For a worn or unfamiliar coin, ',link:{href:'/features#identification',label:'review AI identification candidates'},after:' if you want a starting point. Compare each candidate against the inscription, reverse, and measurements. If the evidence fits several types, keep the attribution provisional.'},
@@ -189,17 +214,18 @@ export const blogPosts:Post[] = [
   },
   {
     path:banknotes,
+    image:{path:'/collector-guides/1896-five-dollars.jpg',alt:'A five-dollar silver certificate from the 1896 series'},
     guideLabel:'Banknote collection inventory',
     seoTitle:'How to Catalog a Banknote Collection | NumiAgent',
     label:'Paper money',title:'How to catalog a banknote collection',
-    article:{topic:'Paper money',published:updated,related:[catalog,photography,toolsGuidePath]},
+    article:{topic:'Paper money',published:updated,updated:guideRevision,related:[catalog,photography,toolsGuidePath]},
     description:'Build a paper money inventory that records denominations, issuers, series, signatures, serial numbers, condition, and photos of each note.',
     sections:[
-      {title:'Give each banknote its own inventory record',paragraphs:[
+      {title:'Give each banknote its own inventory record',figure:{src:'/collector-guides/1896-five-dollars.jpg',width:640,height:277,alt:'Face of the 1896 United States five-dollar silver certificate',caption:'Use the issue, series and signatures to distinguish notes of the same face value. Public-domain image from Wikimedia Commons.'},paragraphs:[
         'Start with one envelope or album page. Record the country or territory, issuing authority, denomination and currency, series or issue, and a unique ID for each physical note. Take a photograph of the front and back and use the inventory ID in both filenames. If you own two notes of the same type, give each its own record.',
         {before:'A spreadsheet works for a small album. A ',link:{href:'/features#catalog',label:'private coin and banknote catalog'},after:' keeps photos alongside these fields and lets you filter or export the collection later.'},
         {before:'Use the same lighting and consistent filenames when you ',link:{href:photography,label:'photograph both sides of a banknote'},after:'. Take a separate detail photograph if a watermark or signature helps distinguish the issue.'}
-      ]},
+      ],links:[{href:'https://commons.wikimedia.org/wiki/File:5_Silver_US_Dollars_1896.jpg',label:'See the original public-domain five-dollar certificate'}]},
       {title:'Separate the series, serial number, and catalog reference',paragraphs:[
         'A series identifies an issue or design family. A serial number belongs to the individual note within the issuing system. Copy every leading zero, prefix, suffix, or symbol you can read and store it as text so a spreadsheet preserves it. Keep the printed series and any inferred year of issue in separate fields.',
         'A catalog reference identifies the type or variety according to a particular source. Save the catalog name or link along with the reference. Use a notes field for details such as language, signature combination, seal, printer, or watermark if they are relevant to the variety you’re recording. The U.S. Bureau of Engraving and Printing documents how serial number conventions vary by denomination and series.'

@@ -25,7 +25,7 @@ const step = computed(()=>steps[selected.value])
     <main>
       <section class="hero wrap">
         <div class="hero-copy"><h1>Your collection.<br><em>Yours to keep.</em></h1>
-          <p v-if="appStoreAvailable" class="hero-description">NumiAgent is available for iPhone and iPad. Scan both sides of a coin or banknote, review matches, and build a private collection you can search offline. Start without an account.</p>
+          <p v-if="appStoreAvailable" class="hero-description">NumiAgent is a private coin and banknote scanner for iPhone and iPad. Photograph both sides, review the identification and keep a searchable collection offline. Start without an account.</p>
           <p v-else class="hero-description">Scan both sides of your coins and banknotes. Review matches and build a searchable collection on your iPhone or iPad, even offline and without an email.</p>
           <LaunchActions :available="appStoreAvailable" home/>
         </div>

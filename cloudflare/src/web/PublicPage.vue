@@ -2,6 +2,7 @@
 import { computed } from 'vue'
 import { developerLinks, pageBreadcrumbs, type SitePage } from './sitePages'
 import { blogDate, blogPosts } from './blogPosts'
+import GuideFigureView from './GuideFigure.vue'
 import SiteNav from './SiteNav.vue'
 import ContactForm from './ContactForm.vue'
 import LaunchActions from './LaunchActions.vue'
@@ -55,9 +56,11 @@ const breadcrumbs=computed(()=>pageBreadcrumbs(props.path,props.page))
             <template v-if="typeof paragraph==='string'">{{paragraph}}</template>
             <template v-else>{{paragraph.before}}<a :href="paragraph.link.href">{{paragraph.link.label}}</a>{{paragraph.after}}</template>
           </p>
+          <GuideFigureView v-if="section.figure" :figure="section.figure"/>
           <pre v-if="section.code" class="docs-code" tabindex="0"><code>{{section.code}}</code></pre>
           <div v-if="section.links?.length" class="information-links">
-            <a v-for="link in section.links" :key="link.href" :href="link.href">{{link.label}} <span aria-hidden="true">↗</span></a>
+            <a v-for="link in section.links" :key="link.href" :href="link.href" :download="link.href.startsWith('/downloads/') || undefined"
+              :data-marketing-event="link.href.startsWith('/downloads/') ? 'inventory_download' : link.href.startsWith('/app') ? 'web_catalog_click' : undefined">{{link.label}} <span aria-hidden="true">↗</span></a>
           </div>
         </section>
         <LaunchActions v-if="page.launchActions" :available="appStoreAvailable"/>

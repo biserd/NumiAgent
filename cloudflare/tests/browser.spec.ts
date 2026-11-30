@@ -187,7 +187,7 @@ test('Public information pages and contact form work without an account',async({
     await expect(page).toHaveTitle(new RegExp(title))
   }
   await page.getByRole('navigation',{name:'Main',exact:true}).getByRole('link',{name:'Features',exact:true}).click()
-  await expect(page.getByRole('heading',{name:'NumiAgent features',exact:true})).toBeVisible()
+  await expect(page.getByRole('heading',{name:'Coin collection software for your web inventory',exact:true})).toBeVisible()
   await expect(page.getByRole('heading',{name:'Find out what comparable pieces sold for',exact:true})).toBeVisible()
   await footer.getByRole('link',{name:'Contact',exact:true}).click()
   await expect(page.getByRole('heading',{name:'Contact NumiAgent'})).toBeVisible()

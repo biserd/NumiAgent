@@ -113,6 +113,11 @@ export const blogPosts:Post[] = [
         'When the lot includes several pieces, keep it separate from sales of individual coins. Splitting the price evenly across a group assumes that every piece contributed the same value.',
         {before:'Keep the original lot link with the ',link:{href:'/features#valuation',label:'comparable sales in your catalog'},after:' so you can check what sold and which charges were included.'}
       ]},
+      {title:'Worked example from a Caesar denarius sale',paragraphs:[
+        'On February 16, 2005, Classical Numismatic Group sold lot 67 in Electronic Auction 108. The coin was a silver Caesar elephant denarius, Crawford 443/1. CNG described it as near Very Fine with toning and an off-center reverse.',
+        'Record USD 225 as the hammer price. The USD 200 figure was the presale estimate. CNG explicitly excludes the buyer’s fee from the realized price. Leave the all-in total blank unless you have the fee evidence.',
+        'This is a historical transaction for one specimen. To value a coin today, look for recent sales of the same issue in comparable condition. For example, our 1964-D Jefferson nickel check returned grade-guide figures and zero recorded sales for that exact issue. In that case, keep the guide estimate labeled and leave the sold-price range empty.'
+      ],links:[{href:'https://www.cngcoins.com/Coin.aspx?CoinID=61677',label:'Read CNG’s original lot and price'},{href:'https://www.acsearch.info/auctions.html?company=30',label:'Check the electronic auction date'},{href:'https://github.com/biserd/NumiAgent/pull/26',label:'See the exact-issue nickel check'},{href:romanCoins,label:'Identify the elephant denarius'}]},
       {title:'Compare the things that drove the price',paragraphs:[
         'Match the type, denomination, metal, and reference first. Then compare condition, strike, centering, surface issues, and the legibility of the design. Two coins that share a reference can draw very different bids. A documented pedigree can matter too, especially if it is unusual for that type.',
         'Save a few relevant results across different sales. If one result sits far apart, record the reason you included it or kept it out. An old result or a grade mismatch can still be useful context when it’s clearly labeled.',

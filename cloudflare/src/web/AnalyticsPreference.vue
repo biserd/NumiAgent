@@ -54,7 +54,7 @@ function trackLink(event:MouseEvent) {
   if (event.type==='auxclick' && event.button!==1) return
   const link=event.target instanceof Element ? event.target.closest('a[data-marketing-event]') : null
   const name=link?.getAttribute('data-marketing-event')
-  if (name==='app_store_click' || name==='web_catalog_click') trackMarketing(name)
+  if (name==='inventory_download' || name==='app_store_click' || name==='web_catalog_click') trackMarketing(name)
 }
 
 onMounted(()=>{

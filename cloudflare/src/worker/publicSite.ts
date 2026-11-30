@@ -1,6 +1,6 @@
 import { render } from '../../dist-server/render.js'
 import { brand, canonicalOrigin, landingSeo, pageBreadcrumbs, sitePages } from '../web/sitePages'
-import { launchEmailPath } from '../web/launch'
+import { appStoreUrl, iosLandingPath, launchEmailPath } from '../web/launch'
 import type { Env } from './core'
 
 const googleMeasurementId='G-X6DV07YFCJ'
@@ -35,6 +35,11 @@ export async function publicPage(request:Request,url:URL,env:Env) {
     '@type':path==='/' ? 'WebSite' : path==='/blog' ? 'CollectionPage' : 'WebPage',
     name:page?.title ?? brand,description,url:canonical,inLanguage:'en'
   }]
+  if (path===iosLandingPath && appStoreAvailable) schema.push({
+    '@type':'MobileApplication',name:brand,operatingSystem:'iOS 17 or later, iPadOS 17 or later',
+    applicationCategory:'LifestyleApplication',url:canonical,downloadUrl:appStoreUrl,
+    offers:{'@type':'Offer',price:'0',priceCurrency:'USD'}
+  })
   const crumbs=pageBreadcrumbs(path,page)
   if (crumbs.length) schema.push({
     '@type':'BreadcrumbList',

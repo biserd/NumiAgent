@@ -12,7 +12,7 @@ export const toolsGuide = {
   seoTitle:'8 Best Numismatic Tools & iPhone Apps | NumiAgent',
   label:'Tools',title:'8 best numismatic tools and iPhone apps for collectors',
   description:'Compare iPhone apps and research tools for coin photo identification, banknote inventories, auction results, and private collecting.',
-  article:{topic:'Tools',published:'2026-11-22',related:[photography,inventory,auctionPrices,banknotes]},
+  article:{topic:'Tools',published:'2026-11-22',updated:'2026-11-29',related:[photography,inventory,auctionPrices,banknotes]},
   image:{path:'/launch-media/iphone-collection.jpg',alt:'The NumiAgent iPhone app showing a demo coin and banknote collection'},
   launchActions:true,
   sections:[
@@ -20,9 +20,12 @@ export const toolsGuide = {
       'We make NumiAgent. It leads this guide for collectors who want to photograph coins and banknotes and keep their inventory on an iPhone or iPad. The other picks cover different jobs, from identifying a coin in the field to checking a realized price before bidding.',
       'We reviewed official product listings and documentation. We compared which items each tool covers, where it runs, what kind of reference or sale evidence it offers, and how collectors can keep and retrieve their records. The recommendations are based on documented workflows. We did not run a head-to-head accuracy test.'
     ],links:[{href:'/about',label:'About NumiAgent'}]},
+    {title:'One note through the scanner, November 29, 2026',paragraphs:[
+      'We tried the public-domain face of the 1896 United States five-dollar silver certificate with NumiAgent. It identified the country and denomination. The date and signatures were blank. We then checked the source image and its catalog description for the series. This is one observed result from one tool.'
+    ],figure:{src:'/collector-guides/1896-five-dollars.jpg',width:640,height:277,alt:'United States five-dollar silver certificate used in the scan',caption:'The same face used in our banknote identification example. Image in the public domain.'},links:[{href:banknoteAppPath,label:'See the result and the source note'}]},
     {title:'1. NumiAgent for a private coin and banknote collection',paragraphs:[
       'Start scanning on iPhone or iPad without an account. Add two sides in either order, review a suggestion, edit the details, and save one record for the piece. The collection and unfinished drafts stay on the device. The app can read visible clues offline and lets you choose to search online for a difficult piece.',
-      {before:'Encrypted backup and CSV export give you a portable copy. The separate web catalog offers email sign-in, ',link:{href:'/features#valuation',label:'comparable-sale records'},after:', and checklist gaps. Automatic auction coverage is currently unavailable. For a valuation, bring trustworthy sold lots or use a specialist research tool alongside the catalog.'}
+      {before:'Encrypted backup and CSV export give you a portable copy. The separate web catalog offers email sign-in, ',link:{href:'/features#valuation',label:'comparable-sale records'},after:', and checklist gaps. Missing checklist slots in the signed-in web catalog can find biddr leads and send optional email alerts. Open the auctioneer’s lot to check whether bidding is still open. Device-only collections do not run auction watches. For a valuation, bring trustworthy sold lots or use a specialist research tool alongside the catalog.'}
     ],links:[{href:iosLandingPath,label:'See NumiAgent on iPhone and iPad'},{href:banknoteAppPath,label:'Explore the banknote inventory app'}]},
     {title:'2. Coinoscope for visual coin search',paragraphs:[
       'Take a coin photo and review a list of visually similar coins. This can help when the alphabet or issuing country is unfamiliar. The developer also offers a saved collection and an option to inspect results in a desktop browser. Check the visible date and mint mark after you find a similar design.'

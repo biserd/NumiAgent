@@ -81,6 +81,10 @@ app.onError((error,c)=>{
 export default {
   async fetch(request,env,ctx) {
     const url = new URL(request.url)
+    if (env.APP_ORIGIN==='https://numiagent.com' && url.origin==='http://numiagent.com') {
+      url.protocol='https:'
+      return Response.redirect(url.href,308)
+    }
     if (url.origin!==env.APP_ORIGIN) return new Response('Unrecognized origin',{status:421})
     const isApi = url.pathname.startsWith('/api/')
     const isAgent = url.pathname==='/mcp' || url.pathname.startsWith('/oauth/') ||

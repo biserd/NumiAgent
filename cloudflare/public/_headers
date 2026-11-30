@@ -2,7 +2,7 @@
   X-Frame-Options: DENY
   X-Content-Type-Options: nosniff
   Referrer-Policy: no-referrer
-  Content-Security-Policy: default-src 'self'; base-uri 'none'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; script-src 'self' https://challenges.cloudflare.com; frame-src https://challenges.cloudflare.com; connect-src 'self' https://challenges.cloudflare.com; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com
+  Content-Security-Policy: default-src 'self'; base-uri 'none'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; script-src 'self' https://challenges.cloudflare.com; frame-src https://challenges.cloudflare.com; connect-src 'self' https://challenges.cloudflare.com; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; font-src 'self'
 /.well-known/mcp-registry-auth
   Content-Type: text/plain; charset=utf-8
   Cache-Control: public, max-age=300
@@ -11,3 +11,10 @@
 /.well-known/apple-app-site-association
   Content-Type: application/json; charset=utf-8
   Cache-Control: public, max-age=300
+
+/downloads/coin-inventory.xlsx
+  Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet
+  Content-Disposition: attachment; filename="coin-inventory.xlsx"
+/downloads/coin-inventory.csv
+  Content-Type: text/csv; charset=utf-8
+  Content-Disposition: attachment; filename="coin-inventory.csv"

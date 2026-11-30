@@ -52,3 +52,5 @@ jobs:
       - run: node scripts/cloudflare-config.mjs "$NUMIS_DEPLOY_TARGET"
       - run: npx wrangler d1 migrations apply DB --remote --config wrangler.deploy.json
       - run: npx wrangler deploy --config wrangler.deploy.json
+      - if: inputs.target == 'production'
+        run: npx wrangler deploy --config redirect/wrangler.jsonc

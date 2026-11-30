@@ -12,7 +12,8 @@ export const landingSeo = {
 
 type Link = {href:string;label:string}
 type Paragraph = string | {before:string;link:Link;after:string}
-type Section = {id?:string;title:string;paragraphs:Paragraph[];links?:Link[];code?:string}
+export type GuideFigure = {src:string;alt:string;width:number;height:number;caption:string;display?:"lighting"|"roman"}
+type Section = {figure?:GuideFigure;id?:string;title:string;paragraphs:Paragraph[];links?:Link[];code?:string}
 export type SitePage = {
   label:string
   title:string
@@ -80,8 +81,8 @@ export const sitePages:Record<string,SitePage> = {
     ]
   },
   '/features':{
-    label:'Features',title:'NumiAgent features',
-    seoTitle:'Coin Catalog, Photo ID & Valuation Tools | NumiAgent',
+    label:'Features',title:'Coin collection software for your web inventory',lastModified:'2026-11-29',
+    seoTitle:'Coin Collection Software for Web, iPhone & iPad | NumiAgent',
     description:'Clear your photo backlog, identify unfamiliar coins and banknotes, compare actual auction sales, and track the pieces you still need.',
     launchActions:true,
     sections:[
@@ -92,7 +93,8 @@ export const sitePages:Record<string,SitePage> = {
       {id:'identification',title:'Get unstuck on a mystery coin or banknote',paragraphs:[
         'Review likely matches, possible matches, or a request to review the piece yourself. Local recognition runs automatically when you add a photo. For a second opinion, select the individual photos you want to send for online identification.'
       ],links:[{href:photoIdPath,label:'Identify a coin from a photo'},help,{href:'/blog/identify-roman-coins',label:'Identify a Roman coin from its features'}]},
-      {id:'catalog',title:'Build and search a private catalog',paragraphs:[
+      {id:'catalog',title:'Find a piece and export your inventory',figure:{src:'/collector-guides/catalog.jpg',width:1250,height:1301,alt:'NumiAgent web catalog showing six Roman coin records and the search controls',caption:'The web collection with six sample records. Search by issuer or denomination, open a record to inspect its photos, or export your inventory as a CSV.'},paragraphs:[
+        'At a coin show, search the issuer and year before buying a duplicate. At your desk, open the same signed-in collection in a browser and export a spreadsheet. Device-only iPhone and iPad records stay in their separate collection.' ,
         'Save coins and banknotes in named collection folders. Record issuer, denomination, date, grade, references, notes, measurements, inscriptions, and type-specific details. Find pieces with text search and filters, inspect potential duplicates that share a reference, and see collection and import counts on the overview.',
         'Edit selected fields across up to 50 specimens at once. Look up a Roman coin type in OCRE and attach its source link. Export a standard or insurance inventory CSV, download account data as JSON, or transfer a supported NumisGraph portfolio export.'
       ],links:[{href:'/app#collection',label:'Open the collection'},{href:banknoteAppPath,label:'Organize your banknote collection'},{href:'/blog/start-a-digital-coin-catalog',label:'Set up a digital coin inventory'},{href:'/blog/catalog-banknote-collection',label:'Catalog a banknote collection'}]},
@@ -103,7 +105,7 @@ export const sitePages:Record<string,SitePage> = {
         'Before you go looking for another piece, see what you already have. Start from a sourced Roman emperor or Canadian banknote checklist, or ask for a draft of your own rules. Review the suggestions, then see what matches, which records need references, and which gaps to research first.'
       ],links:[{href:'/app#themes',label:'Open themes'},{href:'/blog/build-a-roman-emperor-coin-checklist',label:'Build a Roman emperor coin checklist'}]},
       {title:'Search auctions and save watches',paragraphs:[
-        'Keep a set of searches for pieces you’re looking for and revisit them from Marketplace. When an auction source is configured, results show their source and verification status. Saved watches can send alerts for verified active lots through an approved feed. Live auction coverage is currently unavailable.'
+        'In your signed-in web collection, missing checklist slots are checked for auction leads. Turn on email for a checklist to receive new biddr lot links. Open the original lot to confirm that bidding is still open. Filling a slot pauses its watch.'
       ],links:[{href:'/app#marketplace',label:'Open marketplace'}]},
       {title:'Connect your own software',paragraphs:[
         'Create a revocable REST API key for scripts, or approve an OAuth connection for a compatible MCP client. Both use read-only permissions for your account. Use them to query your catalog, check themes, or pull valuation evidence for research.'
@@ -159,7 +161,7 @@ export const sitePages:Record<string,SitePage> = {
         'The contact form stores your reply email, topic, and message so the operator can review and respond. Contact messages are scheduled for deletion from the active inbox after 90 days. Omit payment details, sign-in links, and other sensitive information.'
       ]},
       {title:'Optional website analytics',paragraphs:[
-        'If you allow analytics, Google Analytics uses cookies to count visits to public pages and record actions such as requesting a launch email or opening the web catalog or App Store. These events contain the page path and action, without your email, collection details, or URL query strings and fragments. Analytics runs on public pages and excludes the signed-in workspace and launch-email management. You can change your choice in the footer.'
+        'If you allow analytics, Google Analytics uses cookies to count visits to public pages and record actions such as downloading the inventory spreadsheet or opening the web catalog or App Store. These events contain the page path and action, without your email, collection details, or URL query strings and fragments. Analytics runs on public pages and excludes the signed-in workspace and launch-email management. You can change your choice in the footer.'
       ]},
       {id:'launch-email',title:'App Store launch email',paragraphs:[
         'If you request a launch email, we use the address you provide to send a confirmation and one launch announcement. The list is separate from NumiAgent accounts. You can remove your address using the link in the confirmation email. Unconfirmed requests expire after 24 hours. Confirmed entries are kept for up to one year.'

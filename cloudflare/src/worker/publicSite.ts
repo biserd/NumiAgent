@@ -36,8 +36,8 @@ export async function publicPage(request:Request,url:URL,env:Env) {
     name:page?.title ?? brand,description,url:canonical,inLanguage:'en'
   }]
   if (path===iosLandingPath && appStoreAvailable) schema.push({
-    '@type':'MobileApplication',name:brand,operatingSystem:'iOS 17 or later, iPadOS 17 or later',
-    applicationCategory:'LifestyleApplication',url:canonical,downloadUrl:appStoreUrl,
+    '@type':'MobileApplication',name:'NumiAgent: Coin Scanner',alternateName:brand,operatingSystem:'iOS 17 or later, iPadOS 17 or later',
+    applicationCategory:'Reference',url:canonical,downloadUrl:appStoreUrl,
     offers:{'@type':'Offer',price:'0',priceCurrency:'USD'}
   })
   const crumbs=pageBreadcrumbs(path,page)

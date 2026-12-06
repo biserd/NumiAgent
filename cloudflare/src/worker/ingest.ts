@@ -13,6 +13,7 @@ import { cropCoinJpeg } from './coinCloseup'
 import { searchSyllogeum } from './syllogeum'
 import { searchGoogleVision } from './googleVision'
 import { researchScan } from './scanResearch'
+import { lensAllowed } from './lens'
 import type { ScanResult } from './scanResearch'
 import type { Observation } from './vision'
 
@@ -487,7 +488,9 @@ imports.post('/refine/:itemId',async c=>{
   if (!input.searchReferences) return c.json({candidates})
   const images=await Promise.all([front,...companions].slice(0,2).map(photo=>photoBytes(c.env,photo)))
   const scan=await researchScan(c.env,user,candidates.length===1 ? candidates[0] : undefined,images,async()=>true)
-  return c.json({candidates,scan})
+  const lensAvailable=specimen.type==='coin' && images.every(photo=>photo.mime==='image/jpeg') &&
+    !candidates.some(candidate=>candidate.reference) && await lensAllowed(c.env,user)
+  return c.json({candidates,scan,...(lensAvailable ? {lensAvailable:true} : {})})
 })
 
 export class PhotoWorkflow extends WorkflowEntrypoint<Env,Job> {

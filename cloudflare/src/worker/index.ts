@@ -15,6 +15,7 @@ import { exchangeRates, ocre } from './officialData'
 import { verifyPhotoRelease } from './photoRelease'
 import { guestScans } from './guestScans'
 import { guestSales } from './guestSales'
+import { lens, lensImage } from './lens'
 import { waitlist, waitlistRetentionDays } from './launchWaitlist'
 import { generateCardFrame } from './cardFrame'
 import { catalogEntryId, catalogQuery, getCatalogEntry, getCatalogRelease, searchCatalog } from './referenceCatalog'
@@ -29,6 +30,7 @@ api.route('/launch-waitlist',waitlist)
 api.post('/internal/photo-release',verifyPhotoRelease)
 api.route('/guest-scans',guestScans)
 api.route('/guest-sales',guestSales)
+api.route('/lens-image',lensImage)
 api.use('*',async(c,next)=>{
   const authorization = c.req.header('Authorization')
   if (authorization !== undefined) return authorizeDeveloper(c,authorization,next)
@@ -48,6 +50,7 @@ api.route('/items',items)
 api.post('/card-frame',generateCardFrame)
 api.route('/collections',collections)
 api.route('/imports',imports)
+api.route('/lens',lens)
 api.route('/photos',photos)
 api.route('/themes',themes)
 api.route('/valuations',valuations)
@@ -120,6 +123,7 @@ export default {
 } satisfies ExportedHandler<Env,Job>
 
 async function maintenance(env:Env) {
+  if (env.APP_MODE==='staging') await run(env,'DELETE FROM lens_searches WHERE expires<=?',now())
   await env.DB.batch([
     env.DB.prepare('DELETE FROM login_links WHERE expires<?').bind(now()),
     env.DB.prepare('DELETE FROM sessions WHERE expires<?').bind(now()),

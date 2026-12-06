@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { onMounted, onUnmounted, ref } from 'vue'
 import { cleanItem, emptyItem, message, photoURL, preparePhoto, request } from './api'
 import type { Candidate, Folder, Link, Photo, RecordForm, ScanReview, Specimen } from './api'
 import ItemFields from './ItemFields.vue'
@@ -26,8 +26,14 @@ const uploadBatch=ref('')
 const attachPhoto=ref('')
 const attachSide=ref<Link['side']>('obverse')
 const photosChanged=ref(false)
-const visualSearch=ref<{candidates:Candidate[];scan?:ScanReview}|null>(null)
+const visualSearch=ref<{candidates:Candidate[];scan?:ScanReview;lensAvailable?:boolean}|null>(null)
 const visualSearching=ref(false)
+type VisualLinks = {url:string;label:string}[]
+const lensLinks=ref<VisualLinks|null>(null)
+const lensBusy=ref(false)
+const lensError=ref('')
+let lensJob:string|null=null
+let lensRevision=0
 const addingPhoto=ref(false)
 const visualError=ref('')
 const next=ref<number|null>(null)
@@ -86,9 +92,11 @@ async function open(id:string){
   ocreId.value=specimen.details?.referenceUrl?.toString() ?? '';ocreType.value=null;saleImport.value=[];attestImport.value=false;saleResearch.value=null
   photosChanged.value=false;uploadBatch.value='';attachPhoto.value='';uploadPhotos.value=[]
   visualSearch.value=null;visualError.value=''
+  resetVisualLinks()
   await refreshValue()
 }
 function create(){
+  resetVisualLinks()
   salesVisible.value=false
   active.value='new';detail.value=null;form.value={...emptyItem(),collection_id:folders.value[0]?.id ?? null}
   ocreId.value='';ocreType.value=null;saleImport.value=[];attestImport.value=false
@@ -160,12 +168,47 @@ async function searchCoinPhotos(){
   if (!id || visualSearching.value) return
   visualSearching.value=true
   visualSearch.value=null;visualError.value=''
+  resetVisualLinks()
   try {
     const result=await request<NonNullable<typeof visualSearch.value>>('/imports/refine/'+id,'POST',{searchReferences:true})
     if (active.value===id) visualSearch.value=result
   } catch (e) {
     if (active.value===id) visualError.value=message(e)
   } finally { visualSearching.value=false }
+}
+function resetVisualLinks(){
+  lensRevision++
+  lensLinks.value=null;lensBusy.value=false;lensError.value='';lensJob=null
+}
+onUnmounted(resetVisualLinks)
+async function findVisualLinks(){
+  const id=detail.value?.id
+  if(!id || !visualSearch.value?.lensAvailable || lensBusy.value || photosChanged.value)return
+  const revision=lensRevision
+  lensBusy.value=true;lensError.value=''
+  try{
+    const route='/lens/'+id
+    if(!lensJob){
+      const started=await request<{id:string}>(route,'POST',{requestId:crypto.randomUUID(),consent:true})
+      if(revision!==lensRevision || active.value!==id)return
+      lensJob=started.id
+    }
+    for(let poll=0;poll<24;poll++){
+      if(revision!==lensRevision || active.value!==id)return
+      const result=await request<{status:'pending'|'complete';matches?:VisualLinks}>(route+'/'+lensJob)
+      if(revision!==lensRevision || active.value!==id)return
+      if(result.status==='complete'){
+        lensLinks.value=result.matches ?? []
+        return
+      }
+      await new Promise(resolve=>setTimeout(resolve,12000))
+    }
+    lensError.value='Visual reference search is still running. Check again in a moment.'
+  }catch(e){
+    if(revision===lensRevision && active.value===id)lensError.value=message(e)
+  }finally{
+    if(revision===lensRevision)lensBusy.value=false
+  }
 }
 async function addPhoto(event:Event){
   const input=event.target as HTMLInputElement
@@ -359,6 +402,21 @@ async function importNumisGraph(event:Event) {
             <small v-if="hit.conflicts?.length">{{hit.conflicts.join('. ')}}</small>
           </li>
         </ul>
+        <div v-if="visualSearch.lensAvailable && !photosChanged">
+          <p>Search public references with Google Lens through DataForSEO. This sends a preview of up to two saved coin photos. DataForSEO keeps search results for up to 30 days.</p>
+          <button v-if="lensLinks===null" type="button" :disabled="lensBusy" @click="findVisualLinks">
+            {{lensBusy?'Searching visual references…':lensError?'Check visual references':'Search visual references'}}
+          </button>
+          <p v-if="lensError" role="status">{{lensError}}</p>
+          <p v-if="lensLinks?.length===0">No visual reference links were found.</p>
+          <template v-if="lensLinks?.length">
+            <strong>Possible visual references</strong>
+            <p>Compare both sides and the catalog number before using a reference.</p>
+            <ul><li v-for="link in lensLinks" :key="link.url">
+              <a :href="link.url" target="_blank" rel="noopener noreferrer">{{link.label}}</a>
+            </li></ul>
+          </template>
+        </div>
       </div>
     </details>
     <details v-if="form.type==='coin'"><summary>Look up a Roman coin type in OCRE</summary>

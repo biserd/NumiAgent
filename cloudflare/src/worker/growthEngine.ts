@@ -10,7 +10,7 @@ import {revisit} from './revisits'
 import {sendDue} from './weekly'
 import {checkHealth,editorial,distribute} from './growthEditorial'
 
-const levels:Record<string,number>={'expand-keywords':2,'seo-drafts':2,calendar:2,release:3,discover:1,editorial:2,issue:2,test:3,evaluate:3,deliver:3,distribute:3,links:3}
+const levels:Record<string,number>={'expand-keywords':2,'seo-drafts':2,'seo-coverage':2,calendar:2,release:3,discover:1,editorial:2,issue:2,test:3,evaluate:3,deliver:3,distribute:3,links:3}
 export function schedule(time:number,env:Env,mode:number,forceResearch=false){
   const day=dayKey(time),week=monday(time),weekday=new Date(time*1000).getUTCDay()
   const sources=connections(env)
@@ -18,7 +18,7 @@ export function schedule(time:number,env:Env,mode:number,forceResearch=false){
   if(sources.searchConsole)tasks.unshift(['google',day])
   if(sources.bing)tasks.unshift(['bing',day])
   if(sources.apple)tasks.unshift(['apple',day])
-  tasks.push(['revisit',day],['seo-drafts',day],['calendar',day],['release',String(Math.floor(time/3600))])
+  tasks.push(['revisit',day],['seo-coverage',day],['calendar',day],['release',String(Math.floor(time/3600))])
   if(sources.mail)tasks.push(['deliver',String(Math.floor(time/3600))])
   if(sources.social)tasks.push(['distribute',String(Math.floor(time/3600))])
   if(forceResearch||weekday===1&&new Date(time*1000).getUTCHours()>=7){
@@ -58,7 +58,7 @@ async function perform(env:Env,kind:string,time:number,exploration:number){
       await discover(env,time)
       return summary+' · '+await draftSEO(env,time)
     }
-    case 'seo-drafts':return draftSEO(env,time)
+    case 'seo-drafts':case 'seo-coverage':return draftSEO(env,time)
     case 'remaining-volumes':return collect(env,'dataforseo',time)
     case 'firecrawl':return measuredResearch(env,time)
     case 'calendar':return planCalendar(env,time)
@@ -100,7 +100,7 @@ export async function tick(env:Env,time:number,force=false,bootstrap=false){
   const policy=await controls(env)
   if(!policy||policy.paused)return 'paused'
   // Conserve the existing provider budgets. Manual bootstrap never triggers external calls.
-  const tasks=bootstrap?[['discover',dayKey(time)],['test',dayKey(time)],['editorial',dayKey(time)],['health',dayKey(time)],['calendar',dayKey(time)],['revisit',dayKey(time)],['seo-drafts',dayKey(time)],['review',monday(time)]]:
+  const tasks=bootstrap?[['discover',dayKey(time)],['test',dayKey(time)],['editorial',dayKey(time)],['health',dayKey(time)],['calendar',dayKey(time)],['revisit',dayKey(time)],['seo-coverage',dayKey(time)],['review',monday(time)]]:
     schedule(time,env,policy.mode,force)
   if(!bootstrap&&await pendingVolumes(env,time))tasks.unshift(['remaining-volumes',monday(time)])
   await env.DB.batch([

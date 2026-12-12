@@ -133,7 +133,7 @@ export default {
     if(event.cron==='*/15 * * * *'){
       const scheduled=await env.DB.prepare("SELECT 1 FROM engine_jobs LIMIT 1").first()
       if(!scheduled)ctx.waitUntil(tick(env,time,false,true))
-      else if(!await env.DB.prepare("SELECT 1 FROM engine_jobs WHERE kind='seo-drafts' LIMIT 1").first()||await pendingVolumes(env,time))ctx.waitUntil(tick(env,time))
+      else if(!await env.DB.prepare("SELECT 1 FROM engine_jobs WHERE kind='seo-coverage' LIMIT 1").first()||await pendingVolumes(env,time))ctx.waitUntil(tick(env,time))
     }else ctx.waitUntil(tick(env,time,event.cron==='31 6 * * MON'))
   }
 } satisfies ExportedHandler<Env,Job>

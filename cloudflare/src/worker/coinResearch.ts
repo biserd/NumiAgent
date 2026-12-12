@@ -32,6 +32,22 @@ const series:Series[]=[
    test:'Kennedy appeared on the half dollar in 1964. If the portrait is Franklin and the other side shows a bell, check whether the final digit has been misread.'}
 ]
 const mint='https://www.usmint.gov/learn/'
+// An editor may have used a more specific slug, such as 1944-wheat-penny.
+// Match by date and denomination as well as by the literal title and path.
+export function guideCoverage(rows:{path:string;keyword:string}[]){
+  const index=new Map<string,string>()
+  for(const {keyword,path} of rows){
+    index.set(normal(keyword),path)
+    index.set(path,path)
+    if(!path.startsWith('/reference/us-coins/'))continue
+    for(const phrase of [keyword,path.split('/').at(-1)!.replaceAll('-',' ')]){
+      const coin=candidate(phrase)
+      if(coin)index.set(coin.path,path)
+    }
+  }
+  return index
+}
+
 export function candidate(topic:string){
   const q=normal(topic)
   // Only an unambiguous US date and denomination may open a new record.

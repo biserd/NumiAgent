@@ -1,5 +1,6 @@
 import {all,one,run,type Env} from './core'
 import {baseline,dayKey,daySeconds,decide,protocol,variants,score,normal,safeQuery,classify,safePage,type Count} from '../shared/learning'
+import {guideCoverage,candidate} from './coinResearch'
 import opportunities from '../../editorial/keywords.json' with {type:'json'}
 
 export interface Control {mode:number;paused:number;exploration:number}
@@ -23,7 +24,7 @@ export async function discover(env:Env,time:number) {
   const ranked=await all<{snapshot:string;domain:string}>(env,`SELECT snapshot,domain FROM growth_research
     WHERE state='done' AND capability='domains/keywords' AND week>=? ORDER BY week DESC LIMIT 20`,since)
   const pages=await all<{path:string;keyword:string}>(env,`SELECT path,json_extract(record,'$.keyword') keyword FROM seo_guides`)
-  const occupied=new Map(pages.map(p=>[normal(p.keyword),p.path]))
+  const occupied=guideCoverage(pages)
   const choices=new Map<string,Idea>()
   function add(topic:string,volume:number,position:number|null,difficulty:number,source:string,path='',clicks=0,impressions=0){
     topic=normal(topic)
@@ -31,11 +32,12 @@ export async function discover(env:Env,time:number) {
     if(fresh.has(topic)&&!impressions){volume=fresh.get(topic)!;source='DataForSEO US volume · '+source}
     const cluster=classify(topic)
     const past=history.find(h=>h.cluster===cluster)
-    const target=occupied.get(topic)||(safePage(path)?path:'')||
+    const covered=occupied.get(topic)??occupied.get(candidate(topic)?.path??'')
+    const target=covered||(safePage(path)?path:'')||
       ({Identification:'/scan',Spanish:'/es/identificar',Collection:'/coin-collection-app-iphone',Banknotes:'/banknote-inventory-app'} as Record<string,string>)[cluster]||'/reference'
     const ctr=impressions?clicks/impressions:null
     const low=ctr!==null&&impressions>=100&&ctr<0.02
-    const inputs={demand:Math.max(volume,impressions),difficulty,position,gap:low?.98:occupied.has(topic)?.6:.9,
+    const inputs={demand:Math.max(volume,impressions),difficulty,position,gap:low?.98:covered?.6:.9,
       relevance:cluster==='Value'?.75:1,conversion:target.includes('scan')?.95:.75,
       confidence:impressions>=100?.95:volume>0?.75:.4,cost:target==='/reference'?1.5:1,
       wins:past?.wins??0,losses:past?.losses??0,clicks,impressions,ctr}

@@ -1,6 +1,6 @@
 import {all,one,run,fail,digest,type Env} from './core'
 import {audit,controls} from './learning'
-import {candidate} from './coinResearch'
+import {candidate,guideCoverage} from './coinResearch'
 import {dayKey,daySeconds,monday,normal} from '../shared/learning'
 import {guideSchema,type Guide} from '../shared/guides'
 import {blogPosts} from '../web/blogPosts'
@@ -95,14 +95,35 @@ async function save(env:Env,time:number,kind:Edition['kind'],path:string,topic:s
   return Number(r.meta.changes)
 }
 
+async function coverage(env:Env){
+  return guideCoverage(await all<{path:string;keyword:string}>(env,"SELECT path,json_extract(record,'$.keyword') keyword FROM seo_guides"))
+}
+
 export async function draftSEO(env:Env,time:number){
   const start=Date.parse(monday(time)+'T00:00:00Z')/1000
-  const existing=await all<{path:string;keyword:string}>(env,"SELECT path,json_extract(record,'$.keyword') keyword FROM seo_guides")
+  const known=await coverage(env)
+  // Recheck stored ideas when an editor publishes a guide under another name.
+  // Preserve the original suggestion and keep automated holds distinct from editor decisions.
+  const pending=await all<{path:string;id:string}>(env,"SELECT path,id FROM seo_editions WHERE kind='guide' AND state='draft'")
+  for(const row of pending){
+    const target=known.get(row.path)
+    if(!target)continue
+    await env.DB.batch([
+      env.DB.prepare("UPDATE seo_editions SET state='superseded' WHERE id=? AND state='draft'").bind(row.id),
+      audit(env,'duplicate guide held',row.path,{target,id:row.id})])
+  }
+  const gaps=await all<{path:string}>(env,"SELECT DISTINCT path FROM seo_terms WHERE intent='gap'")
+  for(const {path} of gaps){
+    const target=known.get(path)
+    if(!target)continue
+    await env.DB.batch([
+      env.DB.prepare("UPDATE engine_ideas SET target=? WHERE topic IN (SELECT query FROM seo_terms WHERE intent='gap' AND path=?)").bind(target,path),
+      env.DB.prepare("UPDATE seo_terms SET intent='covered',reason='Use existing guide',path=? WHERE path=? AND intent='gap'").bind(target,path)])
+  }
   const taken=await all<{path:string;family:string;created:number}>(env,
-    "SELECT path,json_extract(payload,'$.family') family,created FROM seo_editions WHERE kind='guide'")
+    "SELECT path,json_extract(payload,'$.family') family,created FROM seo_editions WHERE kind='guide' AND state!='superseded'")
   const families=new Set(taken.map(s=>s.family))
-  const paths=new Set([...existing,...taken].map(g=>g.path))
-  const topics=new Set(existing.map(g=>normal(g.keyword)))
+  const paths=new Set(taken.map(g=>g.path))
   const pool=await all<Term>(env,`SELECT query,volume,path,refreshed FROM seo_terms
     WHERE intent='gap' AND refreshed>=? ORDER BY volume DESC,query LIMIT 200`,dayKey(time-28*daySeconds))
   const weekly=taken.filter(p=>p.created>=start).length
@@ -110,7 +131,7 @@ export async function draftSEO(env:Env,time:number){
   for(const t of pool){
     if(weekly+added>=3)break
     const c=candidate(t.query)
-    if(!c||c.path!==t.path||paths.has(c.path)||families.has(c.family)||topics.has(c.guide.keyword))continue
+    if(!c||c.path!==t.path||paths.has(c.path)||families.has(c.family)||known.has(c.path)||known.has(normal(c.guide.keyword)))continue
     added+=await save(env,time,'guide',c.path,t.query,'new',{guide:c.guide,family:c.family,period:c.period,volume:t.volume,asOf:t.refreshed})
     paths.add(c.path);families.add(c.family)
   }
@@ -135,9 +156,9 @@ export async function decideSEO(env:Env,id:string,action:'publish'|'reject'|'wit
     const gate=await controls(env)
     if(!gate||gate.paused||gate.mode!==3||s.state!=='draft')return fail(409,'Publication unavailable.')
     if(s.kind==='guide'){
-      const c=candidate(s.topic)
+      const c=candidate(s.topic),known=await coverage(env)
       if(!c||c.path!==s.path||JSON.stringify(c.guide)!==JSON.stringify(data.guide)||c.family!==data.family||
-        await one(env,"SELECT path FROM seo_guides WHERE path=? OR lower(json_extract(record,'$.keyword'))=?",s.path,c.guide.keyword))
+        known.has(s.path)||known.has(normal(c.guide.keyword)))
         return fail(409,'A source or the existing coverage has changed.')
     }else{
       const check=await one<Check>(env,`SELECT path,edition,milestone,detail,evidence FROM growth_revisits

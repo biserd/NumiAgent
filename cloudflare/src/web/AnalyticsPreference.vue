@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { onMounted, onUnmounted, ref } from 'vue'
 import { trackMarketing } from './launch'
+import { measure } from './growthEvents'
+const {spanish,firstPartyOnly}=defineProps<{spanish?:boolean;firstPartyOnly?:boolean}>()
 
 const storageKey='numiagent.analytics'
 type Choice='allow'|'decline'
@@ -9,6 +11,8 @@ const measurementId=ref('')
 const open=ref(false)
 
 function start(id:string) {
+  measure()
+  if (firstPartyOnly) return
   const target=window as unknown as AnalyticsWindow
   target[`ga-disable-${id}`]=false
   if (target.gtag) {
@@ -54,19 +58,20 @@ function trackLink(event:MouseEvent) {
   if (event.type==='auxclick' && event.button!==1) return
   const link=event.target instanceof Element ? event.target.closest('a[data-marketing-event]') : null
   const name=link?.getAttribute('data-marketing-event')
+  if(name==='app_store_click') measure('store_click')
   if (name==='inventory_download' || name==='app_store_click' || name==='web_catalog_click') trackMarketing(name)
 }
 
 onMounted(()=>{
   const id=document.querySelector<HTMLMetaElement>('meta[name="numiagent-ga4"]')?.content
-  if (!id || !/^G-[A-Z0-9]+$/.test(id)) return
-  measurementId.value=id
+  if (!firstPartyOnly && (!id || !/^G-[A-Z0-9]+$/.test(id))) return
+  measurementId.value=id??'local'
   document.addEventListener('click',trackLink)
   document.addEventListener('auxclick',trackLink)
   let saved:string|null=null
   try { saved=localStorage.getItem(storageKey) } catch { /* Without storage ask again on the next page. */ }
-  if (saved==='allow') start(id)
-  else open.value=saved!=='decline'
+  if (saved==='allow') start(measurementId.value)
+  else open.value=!firstPartyOnly && saved!=='decline'
 })
 onUnmounted(()=>{
   document.removeEventListener('click',trackLink)
@@ -76,12 +81,12 @@ onUnmounted(()=>{
 
 <template>
   <button v-if="measurementId" type="button" class="analytics-preferences" :aria-expanded="open"
-    @click="open=!open">Analytics preferences</button>
+    @click="open=!open">{{spanish?'Preferencias de análisis':'Analytics preferences'}}</button>
   <section v-if="open" class="analytics-choice" aria-label="Website analytics">
-    <p>Allow Google Analytics to count visits to public pages?</p>
+    <p>{{spanish?'¿Permites contar visitas y acciones con Google Analytics en las páginas públicas y medir el uso del escáner sin enviar fotos ni datos de las piezas a análisis?':'Allow Google Analytics on public marketing pages and anonymous NumiAgent usage counts, including scan outcomes? Analytics excludes photos and item details.'}}</p>
     <div class="analytics-actions">
-      <button type="button" @click="choose('decline')">Decline</button>
-      <button type="button" class="primary" @click="choose('allow')">Allow analytics</button>
+      <button type="button" @click="choose('decline')">{{spanish?'Rechazar':'Decline'}}</button>
+      <button type="button" class="primary" @click="choose('allow')">{{spanish?'Permitir análisis':'Allow analytics'}}</button>
     </div>
   </section>
 </template>

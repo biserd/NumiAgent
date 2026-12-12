@@ -13,6 +13,9 @@ defineProps<{footer?:boolean;landing?:boolean;path?:string;appStoreAvailable?:bo
       <a v-for="page in siteLinks" :key="page.href" :href="page.href" :aria-current="path===page.href?'page':undefined">{{page.label}}</a>
     </nav>
     <nav class="footer-guides" aria-label="Collector guides">
+      <a href="/scan">Free coin scanner</a>
+      <a href="/reference">Field guide</a>
+      <a lang="es" href="/es">Español</a>
       <a v-for="post in blogPosts" :key="post.path" :href="post.path" :aria-current="path===post.path?'page':undefined">{{post.guideLabel}}</a>
     </nav>
     <AnalyticsPreference/>

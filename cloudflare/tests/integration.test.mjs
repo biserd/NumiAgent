@@ -65,6 +65,34 @@ test('Wrangler end to end: bulk ingestion, tenant isolation, sale evidence, Roma
     assert.equal((await api('/items')).status,401)
 
     const sitemap=await (await fetch(base+'/sitemap.xml')).text()
+    assert.equal((sitemap.match(/<loc>https:\/\/numiagent.com\/reference\/us-coins\//g)??[]).length,30)
+    for(const slug of ['1977-quarter','1943-penny','bicentennial-quarter','wheat-pennies','1972-penny']) {
+      const path='/reference/us-coins/'+slug
+      const page=await fetch(base+path)
+      const html=await page.text()
+      assert.equal(page.status,200,html.slice(0,150))
+      assert.ok(html.includes('rel="canonical" href="https://numiagent.com'+path+'"'))
+      assert.ok(html.includes('id="public-data"'))
+      assert.match(html,/<h1[^>]*>[^<]+<\/h1>/)
+      assert.match(html,/<h2[^>]*>Sources<\/h2>/)
+      const graph=JSON.parse(html.match(/<script type="application\/ld\+json">(.+?)<\/script>/)[1])['@graph']
+      assert.equal(graph[0]['@type'],'Article')
+      assert.equal(graph[1]['@type'],'BreadcrumbList')
+      assert.ok(graph[0].citation.length>=2)
+    }
+    assert.equal((await fetch(base+'/reference/us-coins/nonexistent')).status,404)
+    assert.equal((await fetch(base+'/reference/images/'+'0'.repeat(64)+'.png')).status,404)
+    assert.match(await (await fetch(base+'/es/identificar')).text(),/lang="es"/)
+    for(const event of [{event:'paid_starts'},{event:'scan_start',serial:'secret'},{event:'guest_visit',stage:'private'}])
+      assert.equal((await api('/growth/events',null,'POST',event)).status,400)
+    assert.equal((await api('/growth/events',null,'POST',{event:'guest_visit',stage:'match'})).status,204)
+    const publicBody={photos:[selected.front]}
+    assert.equal((await api('/growth/identify',null,'POST',{...publicBody,notes:'x'})).status,400)
+    for(let i=0;i<3;i++){
+      const scan=await json(await api('/growth/identify',null,'POST',publicBody))
+      assert.deepEqual(Object.keys(scan.matches[0]).sort(),['denomination','issuer','title','type','year'])
+    }
+    assert.equal((await api('/growth/identify',null,'POST',publicBody)).status,429)
     assert.equal((await api('/internal/photo-release',null,'POST',{})).status,401)
     const landing=await (await fetch(base+'/')).text()
     assert.match(landing,/id="app" data-rendered="server"/)

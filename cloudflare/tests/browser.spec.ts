@@ -4,6 +4,27 @@ import { localServer } from './server.mjs'
 let server:Awaited<ReturnType<typeof localServer>>
 test.beforeAll(async()=>{server=await localServer(8792)})
 test.afterAll(()=>server?.close())
+test('Free scan and local card from a Spanish landing, without an account',async({page})=>{
+  const requests:string[]=[]
+  page.on('request',r=>{if(r.method()==='POST') requests.push(r.url())})
+  await page.goto(server.url+'/es')
+  await page.getByRole('link',{name:'Identificar gratis'}).click()
+  await expect(page.getByRole('button',{name:'Elegir fotos'})).toBeVisible()
+  await page.locator('input[type=file]').setInputFiles('../ios/NumiAgent/Assets.xcassets/DemoNickel.imageset/jefferson-nickel.jpg')
+  const submit=page.getByRole('button',{name:'Identificar',exact:true})
+  await expect(submit).toBeVisible()
+  expect(requests).toEqual([])
+  await submit.click()
+  await page.getByRole('button',{name:/Coincide/}).click()
+  await expect(page.getByRole('link',{name:'Descargar tarjeta'})).toHaveAttribute('href',/^data:image\/png/)
+  expect(requests).toEqual([server.url+'/api/v1/growth/identify'])
+  await page.getByRole('button',{name:'Borrar fotos y resultados'}).click()
+  await expect(page.getByText('Synthetic test coin')).toHaveCount(0)
+  await expect(page.locator('a[download]')).toHaveCount(0)
+  await page.goto(server.url+'/reference/us-coins/1977-quarter')
+  await expect(page.getByRole('heading',{level:1})).toContainText('1977')
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true)
+})
 test('Mobile landing, email sign-in, photo review and collection search',async({page})=>{
   await page.goto(server.url)
   await expect(page.getByRole('heading',{name:/Your collection\.\s*Yours to keep\./})).toBeVisible()

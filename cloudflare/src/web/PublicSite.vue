@@ -5,11 +5,14 @@ import LaunchEmail from './LaunchEmail.vue'
 import { launchEmailPath } from './launch'
 import { sitePages } from './sitePages'
 
-defineProps<{path:string;appStoreAvailable:boolean}>()
+import FieldGuide from './FieldGuide.vue'
+import type { GrowthPage } from '../shared/growth'
+defineProps<{path:string;appStoreAvailable:boolean;growth?:GrowthPage}>()
 </script>
 
 <template>
-  <Landing v-if="path==='/'" :app-store-available="appStoreAvailable"/>
+  <FieldGuide v-if="growth" :page="growth" :path="path" :available="appStoreAvailable"/>
+  <Landing v-else-if="path==='/'" :app-store-available="appStoreAvailable"/>
   <LaunchEmail v-else-if="path===launchEmailPath" :app-store-available="appStoreAvailable"/>
   <PublicPage v-else :path="path" :page="sitePages[path]" :app-store-available="appStoreAvailable"/>
 </template>

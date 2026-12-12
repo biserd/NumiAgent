@@ -161,6 +161,7 @@ export const sitePages:Record<string,SitePage> = {
         'The contact form stores your reply email, topic, and message so the operator can review and respond. Contact messages are scheduled for deletion from the active inbox after 90 days. Omit payment details, sign-in links, and other sensitive information.'
       ]},
       {title:'Optional website analytics',paragraphs:[
+        'If you allow website analytics, NumiAgent also counts visits, scans, suggestions, confirmations, card downloads and App Store clicks. These daily totals contain no photos, item text or account identifiers. Google Analytics does not run in the scanner. The free web scanner sends chosen photos to Cloudflare Workers AI for processing and does not save the photos or responses. Temporary usage limits use a hash of the connection address. The iOS app only sends a first-visit summary when you explicitly share it in Settings.',
         'If you allow analytics, Google Analytics uses cookies to count visits to public pages and record actions such as downloading the inventory spreadsheet or opening the web catalog or App Store. These events contain the page path and action, without your email, collection details, or URL query strings and fragments. Analytics runs on public pages and excludes the signed-in workspace and launch-email management. You can change your choice in the footer.'
       ]},
       {id:'launch-email',title:'App Store launch email',paragraphs:[

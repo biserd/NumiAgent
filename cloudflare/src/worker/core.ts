@@ -49,6 +49,9 @@ export interface Env {
   GROWTH_DATAFORSEO_BASIC?: string
   GROWTH_LIMITS?: string
   GROWTH_WEEKLY?: string
+  RESEND_API_KEY?: string
+  RESEND_WEBHOOK_SECRET?: string
+  WEEKLY_POSTAL_ADDRESS?: string
   GROWTH_MAIL_SECRET?: string
   GROWTH_MAIL_EVENTS?: string
   GROWTH_SOCIAL_WEBHOOK?: string

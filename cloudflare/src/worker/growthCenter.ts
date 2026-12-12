@@ -1,3 +1,4 @@
+import {decideSlot} from './publishing'
 import { z } from 'zod'
 import {currentUser} from './auth'
 import {all,body,digest,fail,limit,now,one,router,run,sameOrigin,token,type WebContext} from './core'
@@ -57,6 +58,9 @@ engineApi.use('*',async(c,next)=>{
 engineApi.get('/center',async c=>{
   const env=c.env
   const queries={
+    calendar:"SELECT id,slot.week,kind,due,subject,path,state,fingerprint,reason,released FROM growth_calendar slot WHERE week>=date('now','-21 days') OR state='published' ORDER BY due DESC LIMIT 120",
+    revisit:"SELECT path,milestone,status,detail,observed,evidence FROM growth_revisits ORDER BY status='review' DESC,observed DESC LIMIT 100",
+    messages:"SELECT status,count(*) n FROM weekly_messages GROUP BY status",
     daily:"SELECT day,metric,count FROM growth_daily WHERE day>=date('now','-29 days') ORDER BY day DESC",
     ideas:'SELECT * FROM engine_ideas ORDER BY score DESC LIMIT 60',
     tests:'SELECT * FROM engine_tests ORDER BY starts DESC LIMIT 30',
@@ -64,7 +68,7 @@ engineApi.get('/center',async c=>{
     reports:'SELECT * FROM engine_reports ORDER BY created DESC LIMIT 8',
     jobs:'SELECT id,kind,detail,state,attempts,finished FROM engine_jobs ORDER BY rowid DESC LIMIT 45',
     log:'SELECT * FROM engine_audit ORDER BY id DESC LIMIT 35',
-    drafts:'SELECT id,kind,path,created,state,due FROM engine_drafts ORDER BY created DESC LIMIT 100',
+    drafts:"SELECT id,kind,path,created,state,due FROM engine_drafts WHERE kind!='newsletter' ORDER BY created DESC LIMIT 100",
     costs:"SELECT provider,unit,state,sum(units) reserved,sum(actual) actual FROM engine_spend WHERE day>=date('now','-29 days') GROUP BY provider,unit,state",
     warnings:"SELECT * FROM engine_health WHERE issues<>'[]' AND day>=date('now','-6 days') ORDER BY day DESC LIMIT 25",
     sources:'SELECT week,domain,capability,state,billed FROM growth_research ORDER BY week DESC LIMIT 20',
@@ -84,7 +88,13 @@ engineApi.get('/draft/:id',async c=>{
   if(!draft)return fail(404,'Draft unavailable')
   return c.json(JSON.parse(draft.payload))
 })
+engineApi.get('/calendar/:id',async c=>{
+  const slot=await one<{payload:string;fingerprint:string}>(c.env,'SELECT payload,fingerprint FROM growth_calendar WHERE id=?',c.req.param('id'))
+  if(!slot)return fail(404,'Slot unavailable')
+  return c.json({packet:JSON.parse(slot.payload),fingerprint:slot.fingerprint})
+})
 const command=z.discriminatedUnion('action',[
+  z.object({action:z.literal('calendar'),id:z.string().min(1).max(80),fingerprint:z.string().regex(/^[a-f0-9]{64}$/),approve:z.boolean()}).strict(),
   z.object({action:z.literal('configure'),mode:z.number().int().min(0).max(3),paused:z.boolean(),exploration:z.number().int().min(0).max(50)}).strict(),
   z.object({action:z.literal('bootstrap')}).strict(),
   z.object({action:z.literal('revert'),id:z.uuid()}).strict(),
@@ -94,6 +104,7 @@ const command=z.discriminatedUnion('action',[
 engineApi.post('/control',async c=>{
   const v=await body(c,command)
   const env=c.env,time=now()
+  if(v.action==='calendar')return c.json(await decideSlot(env,v.id,v.fingerprint,v.approve,time))
   if(v.action==='bootstrap')return c.json({result:await tick(env,time,false,true)})
   const operations=[]
   if(v.action==='configure'){
@@ -107,8 +118,8 @@ engineApi.post('/control',async c=>{
       env.DB.prepare("UPDATE engine_tests SET state='interrupted',decided=? WHERE state='running'").bind(time))
   }
   if(v.action==='review'){
-    if(v.status==='approved'&&await one(env,`SELECT id FROM engine_drafts WHERE kind='newsletter' AND id IN (${v.ids.map(()=>'?').join(',')})`,...v.ids)&&!connections(env).mail)
-      return fail(409,'Newsletter distribution is disabled')
+    if(v.status==='approved'&&await one(env,`SELECT id FROM engine_drafts WHERE kind='newsletter' AND id IN (${v.ids.map(()=>'?').join(',')})`,...v.ids))
+      return fail(409,'Review the dated newsletter in Calendar')
     for(const id of v.ids)operations.push(env.DB.prepare(`UPDATE engine_drafts SET state=?,reviewed=?
       WHERE id=? AND state IN ('draft','approved','scheduled')`).bind(v.status,time,id))
   }

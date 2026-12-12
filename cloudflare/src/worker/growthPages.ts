@@ -1,3 +1,5 @@
+import {published} from './publishing'
+import {sitePages} from '../web/sitePages'
 import { all,one,digest,type Env } from './core'
 import { guidePath,guideSchema } from '../shared/guides'
 import type { GrowthPage } from '../shared/growth'
@@ -13,6 +15,18 @@ const spanish={href:'/es',label:'Inicio'}
 type Link={path:string;title:string}
 type Row={record:string;approved_on:string}
 async function page(env:Env,path:string):Promise<GrowthPage|undefined> {
+  if(path==='/blog'){
+    const posts=(await published(env)).map(({article,...meta})=>meta)
+    return {title:sitePages[path].title,description:sitePages[path].description,language:'en',crumbs:[home,{href:path,label:'Blog'}],links:[],posts}
+  }
+  if(path.startsWith('/blog/compare-')){
+    const [row]=await published(env,path)
+    if(!row)return
+    const comparison=JSON.parse(row.article)
+    return {title:row.title,description:row.description,language:'en',reviewed:row.date,comparison,
+      crumbs:[home,{href:'/blog',label:'Blog'},{href:path,label:comparison.keyword}],
+      links:comparison.guides.map(({path,title}:Link)=>({path,title}))}
+  }
   const tools={...collectorTools,...(env.APP_MODE==='production'?{}:draftTools)}
   if(path==='/weekly')return {title:'NumiAgent Weekly',language:'en',description:'Collecting tips and a weekly identification challenge. Manage your subscription here.',links:[],crumbs:[]}
   if(path==='/tools')return {title:'Free tools for coin and banknote collectors',language:'en',crumbs:[home,{href:path,label:'Tools'}],
@@ -63,13 +77,15 @@ export async function growthRoute(request:Request,url:URL,env:Env,ctx:ExecutionC
   const path=url.pathname.replace(/\/+$/,'')
   const image=/^\/reference\/images\/([a-f0-9]{64})\.png$/.exec(path)?.[1]
   const sitemap=path==='/sitemap.xml'
+  const feed=path==='/blog/rss.xml'
+  const dynamicBlog=path==='/blog'||(/^\/blog\/compare-[a-z0-9-]+-and-[a-z0-9-]+$/.test(path)&&!Object.hasOwn(sitePages,path))
   const paths=env.APP_MODE==='production'?[...publicPaths]:[...publicPaths,...Object.keys(draftTools).map(k=>'/tools/'+k)]
   if(path==='/weekly')paths.push(path)
-  if(!paths.includes(path) && !sitemap && !image && !/^\/reference\/(us-coins|world-coins|ancient-coins|banknotes)\/[a-z0-9-]{1,80}$/.test(path)) return
+  if(!dynamicBlog && !feed && !paths.includes(path) && !sitemap && !image && !/^\/reference\/(us-coins|world-coins|ancient-coins|banknotes)\/[a-z0-9-]{1,80}$/.test(path)) return
   if(!['GET','HEAD'].includes(request.method)) return new Response(null,{status:405,headers:{Allow:'GET, HEAD'}})
   if(path!==url.pathname) return Response.redirect(url.origin+path+url.search,308)
   // Only canonical public assets. Never cache collection data or a request-specific shell.
-  const cache=env.APP_MODE==='production'&&path!=='/weekly'?await caches.open('numiagent-reference-v2'):undefined
+  const cache=env.APP_MODE==='production'&&!feed&&!dynamicBlog&&!sitemap&&path!=='/weekly'?await caches.open('numiagent-reference-v2'):undefined
   const key=new Request(url.origin+path)
   let response=await cache?.match(key)
   if(!response){
@@ -81,10 +97,18 @@ export async function growthRoute(request:Request,url:URL,env:Env,ctx:ExecutionC
       const bytes=await object.arrayBuffer()
       if(await digest(bytes)!==image) return new Response(null,{status:503})
       response=new Response(bytes,{headers:{'Content-Type':'image/png'}})
+    }else if(feed){
+      const base=await env.ASSETS.fetch(new URL(path,env.APP_ORIGIN))
+      if(!base.ok)throw Error('Missing blog feed')
+      const xml=(s:string)=>s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
+      const items=(await published(env)).map(r=>'<item><title>'+xml(r.title)+'</title><link>'+canonicalOrigin+r.path+'</link><guid>'+canonicalOrigin+r.path+
+        '</guid><pubDate>'+new Date(r.date).toUTCString()+'</pubDate><description>'+xml(r.description)+'</description></item>').join('')
+      response=new Response((await base.text()).replace(/(?=<item>|<\/channel>)/,()=>items),{headers:{'Content-Type':'application/rss+xml; charset=utf-8'}})
     }else if(sitemap){
       const base=await env.ASSETS.fetch(new URL(path,env.APP_ORIGIN))
       if(!base.ok) throw Error('Missing static sitemap')
       const links=await all<{path:string;approved_on:string}>(env,'SELECT path,approved_on FROM growth_guides ORDER BY path')
+      for(const r of await published(env))links.push({path:r.path,approved_on:r.date})
       const extra=[...paths.map(p=>({path:p,approved_on:''})),...links].map(row=>{
         if(!/^\/[a-z0-9/-]+$/.test(row.path)||row.approved_on && !/^\d{4}-\d\d-\d\d$/.test(row.approved_on)) throw Error('Invalid sitemap entry')
         return '<url><loc>'+canonicalOrigin+row.path+'</loc>'+(row.approved_on?'<lastmod>'+row.approved_on+'</lastmod>':'')+'</url>'
@@ -101,7 +125,7 @@ export async function growthRoute(request:Request,url:URL,env:Env,ctx:ExecutionC
       response=await render(data)
     }
     if(!response) return
-    response.headers.set('Cache-Control',path==='/weekly'?'no-store':'public, max-age=60, s-maxage=300')
+    response.headers.set('Cache-Control',path==='/weekly'||dynamicBlog||sitemap||feed?'no-store':'public, max-age=60, s-maxage=300')
     if(path==='/weekly')response.headers.set('X-Robots-Tag','noindex, nofollow')
     if(cache && response.ok && request.method==='GET') ctx.waitUntil(cache.put(key,response.clone()))
   }

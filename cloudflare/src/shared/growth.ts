@@ -1,6 +1,18 @@
 import type { Guide } from './guides.ts'
 
+export interface Comparison {
+  title:string
+  description:string
+  keyword:string
+  path:string
+  question:string
+  method:string
+  sections:{label:string;left:string;right:string}[]
+  guides:{title:string;keyword:string;path:string;sources:Guide['sources']}[]
+}
 export interface GrowthPage {
+  posts?:{path:string;title:string;description:string;date:string}[]
+  comparison?:Comparison
   hints?:{title:string;path:string;clue:string;check:string}[]
   campaign?:string
   weekly?:boolean

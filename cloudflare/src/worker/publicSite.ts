@@ -17,7 +17,7 @@ export async function publicPage(request:Request,url:URL,env:Env,growth?:GrowthP
     destination.pathname=path
     return Response.redirect(destination,308)
   }
-  const title=growth ? growth.title+(growth.title.includes(brand)?'':' | '+brand) : page ? page.seoTitle ?? (page.title.includes(brand) ? page.title : page.title+' | '+brand) : launchEmail ? 'NumiAgent launch email' : landingSeo.title
+  const title=growth?.posts?page!.seoTitle! : growth ? growth.title+(growth.title.includes(brand)?'':' | '+brand) : page ? page.seoTitle ?? (page.title.includes(brand) ? page.title : page.title+' | '+brand) : launchEmail ? 'NumiAgent launch email' : landingSeo.title
   const description=growth?.description ?? page?.description ?? (launchEmail ? 'Manage your NumiAgent launch notification.' : landingSeo.description)
   const scanner=path==='/scan'||path==='/es/identificar'||path.startsWith('/tools/')||path==='/weekly'
   const analytics=!scanner && !launchEmail && env.APP_MODE==='production' && url.origin===canonicalOrigin
@@ -43,7 +43,13 @@ export async function publicPage(request:Request,url:URL,env:Env,growth?:GrowthP
     applicationCategory:'Reference',url:canonical,downloadUrl:appStoreUrl,
     offers:{'@type':'Offer',price:'0',priceCurrency:'USD'}
   })
-  if(growth) schema[0]={
+  if(growth?.comparison) schema[0]={
+    '@type':'BlogPosting',headline:growth.title,description,url:canonical,inLanguage:'en',mainEntityOfPage:canonical,
+    datePublished:growth.reviewed,dateModified:growth.reviewed,author:{'@type':'Organization',name:brand,url:canonicalOrigin+'/about'},
+    publisher:{'@type':'Organization',name:brand,url:canonicalOrigin+'/'},
+    citation:[...new Set(growth.comparison.guides.flatMap(g=>g.sources.map(s=>s.url)))]
+  }
+  else if(growth&&!growth.posts) schema[0]={
     '@type':growth.guide?'Article':path==='/reference'?'CollectionPage':'WebPage',
     name:growth.title,description,url:canonical,inLanguage:growth.language,
     ...(growth.guide?{headline:growth.title,dateModified:growth.reviewed,mainEntityOfPage:canonical,
@@ -71,7 +77,7 @@ export async function publicPage(request:Request,url:URL,env:Env,growth?:GrowthP
           element.append('<link rel="alternate" hreflang="'+lang+'" href="'+canonicalOrigin+href+'">',{html:true})
       }
       const metadata:Record<string,string>={
-        'og:site_name':brand,'og:type':article||growth?.guide?'article':'website','og:title':title,'og:description':description,
+        'og:site_name':brand,'og:type':article||growth?.guide||growth?.comparison?'article':'website','og:title':title,'og:description':description,
         'og:url':canonical,'og:image':image,'og:image:alt':photo ? photo.alt : path==='/' || growth ? 'NumiAgent collection and identification screens on iPhone and iPad' : page?.image?.alt ?? (collectionImage ?
           'Two worn coins and an illustrated banknote in an archival tray' : 'Illustration of a Roman bronze coin')
       }

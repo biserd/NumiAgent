@@ -7,7 +7,7 @@ import SiteNav from './SiteNav.vue'
 import ContactForm from './ContactForm.vue'
 import LaunchActions from './LaunchActions.vue'
 import { iosLandingPath } from './launch'
-const props=defineProps<{page:SitePage;path:string;appStoreAvailable:boolean}>()
+const props=defineProps<{page:SitePage;path:string;appStoreAvailable:boolean;posts?:{path:string;title:string;description:string;date:string}[]}>()
 const breadcrumbs=computed(()=>pageBreadcrumbs(props.path,props.page))
 </script>
 <template>
@@ -42,6 +42,11 @@ const breadcrumbs=computed(()=>pageBreadcrumbs(props.path,props.page))
         </div>
         <template v-if="path==='/blog'">
           <div class="post-grid">
+            <article v-for="post in posts" :key="post.path">
+              <p class="article-meta">Side-by-side comparison · {{blogDate(post.date)}}</p>
+              <h2><a :href="post.path">{{post.title}}</a></h2>
+              <p>{{post.description}}</p>
+            </article>
             <article v-for="post in blogPosts" :key="post.path">
               <p class="article-meta">{{post.article.topic}}</p>
               <h2><a :href="post.path">{{post.title}}</a></h2>

@@ -11,7 +11,7 @@ registerHooks({resolve(specifier,context,next){
 }})
 function memory(){
   const db=new DatabaseSync(':memory:')
-  for(const name of ['0017_growth','0018_growth_engine'])db.exec(readFileSync('migrations/'+name+'.sql','utf8'))
+  for(const name of ['0017_growth','0018_growth_engine','0019_publishing'])db.exec(readFileSync('migrations/'+name+'.sql','utf8'))
   const prepare=(sql,params=[])=>{
     const s=db.prepare(sql)
     return {bind:(...args)=>prepare(sql,args),run:()=>({meta:s.run(...params)}),first:()=>s.get(...params)??null,all:()=>({results:s.all(...params)})}
@@ -96,4 +96,124 @@ test('Collector calculator, spreadsheet and median leave private data in the tab
   assert.equal(csvCell('a"b'),'"a""b"')
   assert.deepEqual(summarize([]),{count:0,total:0,median:null})
   assert.deepEqual(summarize([1,33,4,8]),{count:4,total:46,median:6})
+})
+
+const baseTime=Date.parse('2026-12-12T09:00:00Z')/1000
+const day=86400
+function seeded(){
+  const {db,env}=memory()
+  for(const g of JSON.parse(readFileSync('editorial/guides.json','utf8'))){
+    db.prepare('INSERT INTO growth_guides VALUES(?,?,?,?,NULL,?,?,?)')
+      .run('/reference/'+g.category+'/'+g.slug,g.category,g.title,JSON.stringify(g),'a'.repeat(64),'editor','2026-12-01')
+  }
+  return {db,env}
+}
+test('Calendar has nine distinct slots. Approval is edition-specific, timed, reversible and fails closed',async()=>{
+  const {planCalendar,decideSlot,releaseCalendar,published}=await import('../src/worker/publishing.ts')
+  const {env,db}=seeded()
+  await planCalendar(env,baseTime)
+  await planCalendar(env,baseTime)
+  const rows=db.prepare('SELECT * FROM growth_calendar ORDER BY due').all()
+  assert.deepEqual(rows.map(r=>r.kind),['article','social','video','article','social','video','article','social','newsletter'])
+  const [a,,,b]=rows
+  await assert.rejects(decideSlot(env,a.id,'0'.repeat(64),true,baseTime))
+  for(const s of [a,b])await decideSlot(env,s.id,s.fingerprint,true,baseTime)
+  assert.throws(()=>db.prepare("UPDATE growth_calendar SET subject='changed'").run())
+  await releaseCalendar(env,a.due-1)
+  assert.deepEqual(await published(env),[])
+  await releaseCalendar(env,a.due)
+  assert.equal((await published(env,a.path))[0].path,a.path)
+  const source=JSON.parse(b.payload).sources[0]
+  db.prepare('UPDATE growth_guides SET edition=? WHERE path=?').run('b'.repeat(64),source.path)
+  await releaseCalendar(env,b.due)
+  assert.equal(db.prepare('SELECT state FROM growth_calendar WHERE id=?').get(b.id).state,'blocked')
+  assert.equal(db.prepare('SELECT state FROM growth_calendar WHERE id=?').get(rows[1].id).state,'expired')
+  await decideSlot(env,a.id,a.fingerprint,false,b.due)
+  assert.deepEqual(await published(env),[])
+})
+test('Reviews catch all five milestones without treating missing data as a failure',async()=>{
+  const {revisit,verdict}=await import('../src/worker/revisits.ts')
+  const {env,db}=seeded()
+  assert.equal(verdict([],'2026-12-10',7).status,'insufficient')
+  assert.equal(verdict([{day:'2026-12-08',imps:500,hits:1}],'2026-12-10',7).status,'review')
+  const path='/reference/us-coins/1977-quarter'
+  db.prepare('INSERT INTO growth_views VALUES(?,?,50,1,1)').run('2026-12-05',path)
+  const start=Date.parse('2026-12-01')/1000
+  for(const d of [6,7,14,30,60,90,90]){
+    await revisit(env,start+day*d)
+    assert.deepEqual(db.prepare('SELECT milestone FROM growth_revisits WHERE path=? ORDER BY milestone').all(path).map(x=>x.milestone),[7,14,30,60,90].filter(x=>x<=d))
+  }
+  assert.equal(db.prepare('SELECT status FROM growth_revisits WHERE path=? AND milestone=7').get(path).status,'review')
+})
+test('Two language batches, no duplicate buys, conservative $10 calendar-month ceiling even on config drift',async()=>{
+  const {keywordRefresh,reserve}=await import('../src/worker/growthSources.ts')
+  const {env,db}=memory()
+  Object.assign(env,{APP_MODE:'production',GROWTH_DATAFORSEO_BASIC:'fixture',GROWTH_LIMITS:JSON.stringify({dataforseo:[1e9,1e9,1e9]})})
+  for(const [q,c] of [['1977 quarter','Coins'],['monedas antiguas','Spanish']])
+    db.prepare('INSERT INTO engine_ideas VALUES(?,?,?,?,?,?,?,?)').run(q,c,'/',80,'','{}',dayKey(baseTime),'')
+  let calls=0
+  const send=async(url,init)=>{
+    calls++
+    const [{keywords}]=JSON.parse(init.body)
+    assert.equal(keywords.length,1)
+    return Response.json({cost:.09,status_code:20000,tasks:[{status_code:20000,result:keywords.map(keyword=>({keyword,search_volume:340}))}]})
+  }
+  for(let i=0;i<2;i++)await keywordRefresh(env,baseTime,send)
+  assert.equal(calls,2)
+  assert.equal(db.prepare('SELECT sum(actual) n FROM engine_spend').get().n,180000)
+  assert.equal(db.prepare('SELECT count(*) n FROM engine_search').get().n,2)
+  db.exec('DELETE FROM engine_spend')
+  const first=Date.parse('2026-12-01')/1000
+  for(let i=0;i<5;i++)assert.equal(await reserve(env,'dataforseo','r'+i,2000000,'USD micros',first+i*day*7),true)
+  assert.equal(await reserve(env,'dataforseo','extra',1,'USD micros',first+day*30),false)
+  assert.equal(await reserve(env,'dataforseo','next',1,'USD micros',first+day*34),true)
+})
+test('Resend sends once per confirmed new subscriber and campaign, filters other team IDs and verifies signed suppressions',async()=>{
+  const {sendDue}=await import('../src/worker/weekly.ts')
+  const {receiveResend}=await import('../src/worker/resend.ts')
+  const {planCalendar,decideSlot,releaseCalendar}=await import('../src/worker/publishing.ts')
+  const {db,env}=seeded()
+  const signing=crypto.getRandomValues(new Uint8Array(32))
+  Object.assign(env,{APP_MODE:'production',APP_ORIGIN:'https://numiagent.com',GROWTH_WEEKLY:'approved',RESEND_API_KEY:'fixture',
+    GROWTH_MAIL_SECRET:'x'.repeat(40),RESEND_WEBHOOK_SECRET:'whsec_'+Buffer.from(signing).toString('base64'),WEEKLY_POSTAL_ADDRESS:'Test PO Box',
+    GROWTH_LIMITS:JSON.stringify({mail:[20,100,400]})})
+  const ids=[]
+  const send=async(url,init)=>{
+    assert.equal(url,'https://api.resend.com/emails')
+    const data=JSON.parse(init.body)
+    assert.deepEqual(data.to,['confirmed@example.test'])
+    assert.ok(data.text.endsWith('Test PO Box'))
+    assert.match(data.headers['List-Unsubscribe'],/unsubscribe\/[0-9a-f]{64}>$/)
+    ids.push(crypto.randomUUID())
+    return Response.json({id:ids.at(-1)})
+  }
+  for(const id of ['pending','suppressed','confirmed','legacy']){
+    db.prepare('INSERT INTO weekly_readers(id,email,interest,consent,requested,confirmed,suppressed) VALUES(?,?,?,?,?,?,?)')
+      .run(id,id+'@example.test','coins',id==='legacy'?'weekly-v1':'weekly-v2',baseTime-1,id==='pending'?null:baseTime,id==='suppressed'?'bounce':null)
+  }
+  for(const d of [0,0,3,7,14,14])await sendDue(env,baseTime+d*day,send)
+  assert.equal(ids.length,4)
+  const t=baseTime+day*15
+  await planCalendar(env,t)
+  const issue=db.prepare("SELECT * FROM growth_calendar WHERE kind='newsletter'").get()
+  await decideSlot(env,issue.id,issue.fingerprint,true,t)
+  await releaseCalendar(env,issue.due)
+  await sendDue(env,issue.due,send)
+  await sendDue(env,issue.due+day,send)
+  assert.equal(ids.length,5)
+  const key=await crypto.subtle.importKey('raw',signing,{name:'HMAC',hash:'SHA-256'},false,['sign'])
+  const request=async message=>{
+    const body=JSON.stringify({type:'email.complained',data:{email_id:message}})
+    const sig=Buffer.from(await crypto.subtle.sign('HMAC',key,new TextEncoder().encode('event.'+baseTime+'.'+body))).toString('base64')
+    return new Request('https://example.test',{method:'POST',body,headers:{'svix-timestamp':String(baseTime),'svix-id':'event','svix-signature':'v1,'+sig}})
+  }
+  await assert.rejects(receiveResend(env,await request(ids[0]),baseTime+301))
+  const wrong=await request(ids[0])
+  wrong.headers.set('svix-signature','v1,'+'A'.repeat(43)+'=')
+  await assert.rejects(receiveResend(env,wrong,baseTime))
+  const state=()=>db.prepare("SELECT suppressed FROM weekly_readers WHERE id='confirmed'").get().suppressed
+  await receiveResend(env,await request(crypto.randomUUID()),baseTime)
+  assert.equal(state(),null)
+  await receiveResend(env,await request(ids[0]),baseTime)
+  assert.equal(state(),'complaint')
 })

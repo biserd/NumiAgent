@@ -4,6 +4,10 @@ function send(event:WebEvent) {
     if((navigator as Navigator & {globalPrivacyControl?:boolean}).globalPrivacyControl ||
        localStorage.getItem('numiagent.analytics')!=='allow') return
     const key='numiagent.growth.'+event
+    const entry='numiagent.growth.article'
+    if(/^\/(blog|reference\/us-coins)\/[a-z0-9-]+$/.test(location.pathname)&&!sessionStorage.getItem(entry))
+      sessionStorage.setItem(entry,location.pathname)
+    const article=sessionStorage.getItem(entry)??undefined
     if(sessionStorage.getItem(key)) return
     sessionStorage.setItem(key,'1')
     const ref='numiagent.growth.channel'
@@ -12,7 +16,7 @@ function send(event:WebEvent) {
       location.pathname.startsWith('/es')?'spanish':location.pathname==='/scan'?'scanner':'web')
     sessionStorage.setItem(ref,channel)
     void fetch('/api/v1/growth/events',{method:'POST',credentials:'omit',headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({event,channel}),keepalive:true,referrerPolicy:'no-referrer'}).catch(()=>{})
+      body:JSON.stringify({event,channel,...(article?{article}:{})}),keepalive:true,referrerPolicy:'no-referrer'}).catch(()=>{})
   } catch { /* Analytics is always optional. */ }
 }
 export function measure(event:WebEvent='visit'){

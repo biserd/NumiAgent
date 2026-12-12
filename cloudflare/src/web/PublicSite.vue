@@ -11,7 +11,8 @@ defineProps<{path:string;appStoreAvailable:boolean;growth?:GrowthPage}>()
 </script>
 
 <template>
-  <FieldGuide v-if="growth" :page="growth" :path="path" :available="appStoreAvailable"/>
+  <PublicPage v-if="growth?.posts" :path="path" :page="sitePages[path]" :app-store-available="appStoreAvailable" :posts="growth.posts"/>
+  <FieldGuide v-else-if="growth" :page="growth" :path="path" :available="appStoreAvailable"/>
   <Landing v-else-if="path==='/'" :app-store-available="appStoreAvailable"/>
   <LaunchEmail v-else-if="path===launchEmailPath" :app-store-available="appStoreAvailable"/>
   <PublicPage v-else :path="path" :page="sitePages[path]" :app-store-available="appStoreAvailable"/>

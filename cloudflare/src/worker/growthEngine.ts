@@ -3,10 +3,12 @@ import {dayKey,daySeconds,monday} from '../shared/learning'
 import {controls,discover,plan,evaluate,report,audit} from './learning'
 import {collect,connections,reserve,settle} from './growthSources'
 import {research} from './growthResearch'
-import {createIssue,sendDue} from './weekly'
+import {planCalendar,releaseCalendar} from './publishing'
+import {revisit} from './revisits'
+import {sendDue} from './weekly'
 import {checkHealth,editorial,distribute} from './growthEditorial'
 
-const levels:Record<string,number>={discover:1,editorial:2,issue:2,test:3,evaluate:3,deliver:3,distribute:3,links:3}
+const levels:Record<string,number>={calendar:2,release:3,discover:1,editorial:2,issue:2,test:3,evaluate:3,deliver:3,distribute:3,links:3}
 export function schedule(time:number,env:Env,mode:number,forceResearch=false){
   const day=dayKey(time),week=monday(time),weekday=new Date(time*1000).getUTCDay()
   const sources=connections(env)
@@ -14,15 +16,16 @@ export function schedule(time:number,env:Env,mode:number,forceResearch=false){
   if(sources.searchConsole)tasks.unshift(['google',day])
   if(sources.bing)tasks.unshift(['bing',day])
   if(sources.apple)tasks.unshift(['apple',day])
+  tasks.push(['revisit',day],['calendar',day],['release',String(Math.floor(time/3600))])
   if(sources.mail)tasks.push(['deliver',String(Math.floor(time/3600))])
   if(sources.social)tasks.push(['distribute',String(Math.floor(time/3600))])
   if(forceResearch||weekday===1&&new Date(time*1000).getUTCHours()>=7){
     if(sources.firecrawl&&Number(env.RESEARCH_WEEKLY_CREDITS)>0)tasks.unshift(['firecrawl',week])
-    if(sources.dataforseo)tasks.unshift(['dataforseo',week])
   }
+  if(sources.dataforseo&&env.APP_MODE==='production'&&(weekday!==1||forceResearch||new Date(time*1000).getUTCHours()>=7))
+    tasks.splice(tasks.findIndex(([k])=>k==='health'),0,['dataforseo',week])
   if(weekday===2||weekday===6)tasks.push(['editorial',day])
   if(weekday===3)tasks.push(['links',day])
-  if(weekday===4)tasks.push(['issue',week])
   if(weekday===5||weekday===6)tasks.push(['review',week])
   tasks.push(['report',day])
   if(day.endsWith('-01'))tasks.push(['monthly',day])
@@ -49,13 +52,15 @@ async function perform(env:Env,kind:string,time:number,exploration:number){
   switch(kind){
     case 'google':case 'apple':case 'bing':case 'dataforseo':return collect(env,kind,time)
     case 'firecrawl':return measuredResearch(env,time)
+    case 'calendar':return planCalendar(env,time)
+    case 'release':return releaseCalendar(env,time)
+    case 'revisit':return revisit(env,time)
     case 'discover':return await discover(env,time)+' ranked topics'
     case 'evaluate':return evaluate(env,time)
     case 'test':return plan(env,time,exploration)
     case 'editorial':return editorial(env,time)
     case 'health':return checkHealth(env,time)
     case 'deliver':return sendDue(env,time)
-    case 'issue':return createIssue(env,time)
     case 'distribute':return distribute(env,time)
     case 'links':{
       // Promote verified targets only. Related pages use this score when denominations match.
@@ -76,9 +81,11 @@ export async function tick(env:Env,time:number,force=false,bootstrap=false){
   const policy=await controls(env)
   if(!policy||policy.paused)return 'paused'
   // Conserve the existing provider budgets. Manual bootstrap never triggers external calls.
-  const tasks=bootstrap?[['discover',dayKey(time)],['test',dayKey(time)],['editorial',dayKey(time)],['health',dayKey(time)],['issue',monday(time)],['review',monday(time)]]:
+  const tasks=bootstrap?[['discover',dayKey(time)],['test',dayKey(time)],['editorial',dayKey(time)],['health',dayKey(time)],['calendar',dayKey(time)],['revisit',dayKey(time)],['review',monday(time)]]:
     schedule(time,env,policy.mode,force)
   await env.DB.batch([
+    env.DB.prepare('DELETE FROM growth_views WHERE day<?').bind(dayKey(time-180*daySeconds)),
+    env.DB.prepare('DELETE FROM weekly_messages WHERE updated<?').bind(time-180*daySeconds),
     env.DB.prepare('DELETE FROM engine_receipts WHERE expires<=?').bind(time),
     env.DB.prepare('DELETE FROM engine_jobs WHERE finished<? AND state=?').bind(time-90*daySeconds,'done'),
     env.DB.prepare('DELETE FROM engine_health WHERE day<?').bind(dayKey(time-90*daySeconds)),

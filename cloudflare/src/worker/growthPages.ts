@@ -2,14 +2,36 @@ import { all,one,digest,type Env } from './core'
 import { guidePath,guideSchema } from '../shared/guides'
 import type { GrowthPage } from '../shared/growth'
 import { canonicalOrigin } from '../web/sitePages'
+import { collectorTools,draftTools } from '../shared/collectorTools'
+import { firstCenturyRulers } from '../shared/references'
+import { enabled } from './weekly'
 
-const paths=['/scan','/es','/es/identificar','/reference']
+const publicPaths=['/scan','/es','/es/identificar','/reference','/tools',...Object.keys(collectorTools).map(k=>'/tools/'+k)]
 const home={href:'/',label:'Home'}
 const reference={href:'/reference',label:'Field guide'}
 const spanish={href:'/es',label:'Inicio'}
 type Link={path:string;title:string}
 type Row={record:string;approved_on:string}
 async function page(env:Env,path:string):Promise<GrowthPage|undefined> {
+  const tools={...collectorTools,...(env.APP_MODE==='production'?{}:draftTools)}
+  if(path==='/weekly')return {title:'NumiAgent Weekly',language:'en',description:'Collecting tips and a weekly identification challenge. Manage your subscription here.',links:[],crumbs:[]}
+  if(path==='/tools')return {title:'Free tools for coin and banknote collectors',language:'en',crumbs:[home,{href:path,label:'Tools'}],
+    description:'Identify a piece, build a checklist or export an inventory. Start without an account.',
+    links:Object.entries(tools).map(([key,[title]])=>({path:'/tools/'+key,title}))}
+  if(path.startsWith('/tools/')){
+    const slug=path.split('/')[2]
+    const [title,description]=tools[slug]
+    const entries=['quiz','composition','mint-marks','checklist'].includes(slug)?
+      await all<Row&{path:string}>(env,'SELECT record,path FROM growth_guides ORDER BY title LIMIT 100'):[]
+    let hints=entries.map(r=>{
+      const g=guideSchema.parse(JSON.parse(r.record))
+      return {path:r.path,title:g.title,clue:slug==='mint-marks'?g.front:g.back,check:g.check}
+    })
+    if(slug==='composition')hints=hints.filter(h=>/metal|silver|clad|copper|steel|zinc/i.test(h.clue+h.check))
+    if(slug==='rulers')hints=firstCenturyRulers.map(r=>({title:r.label,clue:r.aliases.join(', '),check:'Nomisma.org · CC BY',path:'https://nomisma.org/id/'+r.id}))
+    return {title,description,language:'en',hints,links:hints.map(({path,title})=>({path,title})),
+      crumbs:[home,{href:'/tools',label:'Tools'},{href:path,label:title}]}
+  }
   if (path==='/es') return {title:'Identifica monedas y billetes con NumiAgent',language:'es',alternate:'/',
     description:'Fotografía las dos caras de una pieza. Revisa una identificación posible y guarda tu colección sin conexión en tu iPhone o iPad, sin crear una cuenta.',crumbs:[],links:[]}
   if (path==='/scan'||path==='/es/identificar') {
@@ -30,7 +52,8 @@ async function page(env:Env,path:string):Promise<GrowthPage|undefined> {
   const g=guideSchema.parse(JSON.parse(row.record))
   if(guidePath(g)!==path) return
   const links=await all<Link>(env,`SELECT path,title FROM growth_guides WHERE path<>?
-    ORDER BY category=? DESC,json_extract(record,'$.denomination')=? DESC,title LIMIT 4`,path,g.category,g.denomination)
+    ORDER BY category=? DESC,json_extract(record,'$.denomination')=? DESC,
+    (SELECT weight FROM engine_link_scores s,engine_control c WHERE s.path=growth_guides.path AND c.mode=3 AND c.paused=0) DESC,title LIMIT 4`,path,g.category,g.denomination)
   return {title:g.title,description:g.summary,language:'en',guide:g,links,reviewed:row.approved_on,
     crumbs:[home,reference,{href:path,label:g.keyword}]}
 }
@@ -40,11 +63,13 @@ export async function growthRoute(request:Request,url:URL,env:Env,ctx:ExecutionC
   const path=url.pathname.replace(/\/+$/,'')
   const image=/^\/reference\/images\/([a-f0-9]{64})\.png$/.exec(path)?.[1]
   const sitemap=path==='/sitemap.xml'
+  const paths=env.APP_MODE==='production'?[...publicPaths]:[...publicPaths,...Object.keys(draftTools).map(k=>'/tools/'+k)]
+  if(path==='/weekly')paths.push(path)
   if(!paths.includes(path) && !sitemap && !image && !/^\/reference\/(us-coins|world-coins|ancient-coins|banknotes)\/[a-z0-9-]{1,80}$/.test(path)) return
   if(!['GET','HEAD'].includes(request.method)) return new Response(null,{status:405,headers:{Allow:'GET, HEAD'}})
   if(path!==url.pathname) return Response.redirect(url.origin+path+url.search,308)
   // Only canonical public assets. Never cache collection data or a request-specific shell.
-  const cache=env.APP_MODE==='production'?await caches.open('numiagent-reference-v1'):undefined
+  const cache=env.APP_MODE==='production'&&path!=='/weekly'?await caches.open('numiagent-reference-v2'):undefined
   const key=new Request(url.origin+path)
   let response=await cache?.match(key)
   if(!response){
@@ -68,10 +93,16 @@ export async function growthRoute(request:Request,url:URL,env:Env,ctx:ExecutionC
     }else{
       const data=await page(env,path)
       if(!data) return new Response('Reference unavailable',{status:404,headers:{'X-Robots-Tag':'noindex'}})
+      data.weekly=enabled(env)
+      if(env.GROWTH_APPLE_PROVIDER&&/^\d+$/.test(env.GROWTH_APPLE_PROVIDER)){
+        const channel=path.startsWith('/tools')?'tools':data.guide?'guide':data.language==='es'?'es':'scanner'
+        data.campaign='https://apps.apple.com/app/id6835208218?pt='+env.GROWTH_APPLE_PROVIDER+'&ct='+channel+'&mt=8'
+      }
       response=await render(data)
     }
     if(!response) return
-    response.headers.set('Cache-Control','public, max-age=60, s-maxage=300')
+    response.headers.set('Cache-Control',path==='/weekly'?'no-store':'public, max-age=60, s-maxage=300')
+    if(path==='/weekly')response.headers.set('X-Robots-Tag','noindex, nofollow')
     if(cache && response.ok && request.method==='GET') ctx.waitUntil(cache.put(key,response.clone()))
   }
   return request.method==='HEAD'?new Response(null,{headers:response.headers,status:response.status}):response

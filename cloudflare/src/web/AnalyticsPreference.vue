@@ -41,6 +41,7 @@ function choose(choice:Choice) {
   open.value=false
   if (choice==='allow') start(measurementId.value)
   else {
+    try {sessionStorage.removeItem('numiagent.guide-test');sessionStorage.removeItem('numiagent.growth.channel')} catch { /* Storage disabled */ }
     const target=window as unknown as AnalyticsWindow
     target[`ga-disable-${measurementId.value}`]=true
     target.gtag?.('consent','update',{analytics_storage:'denied'})

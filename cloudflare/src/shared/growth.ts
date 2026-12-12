@@ -1,6 +1,9 @@
 import type { Guide } from './guides.ts'
 
 export interface GrowthPage {
+  hints?:{title:string;path:string;clue:string;check:string}[]
+  campaign?:string
+  weekly?:boolean
   title:string
   description:string
   language:'en'|'es'

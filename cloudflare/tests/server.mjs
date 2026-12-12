@@ -19,6 +19,9 @@ export async function localServer(port) {
     if((await once(child,'exit'))[0]!==0) throw new Error('Local growth fixture setup failed')
   }
   const catalog = join(storage,'catalog.sql')
+  const admin = spawn(process.execPath,[wrangler,'d1','execute','DB','--local','--persist-to',storage,
+    '--command',"INSERT INTO engine_admin VALUES('"+(await import('node:crypto')).createHash('sha256').update('editor@example.test').digest('hex')+"')"],{env,stdio:'inherit'})
+  if((await once(admin,'exit'))[0]!==0) throw Error('Local growth admin setup failed')
   await writeFile(catalog,(await readFile('reference-catalog/schema.sql','utf8'))+'\n'+await readFile('tests/reference-catalog.sql','utf8'))
   const seed = spawn(process.execPath,[wrangler,'d1','execute','REFERENCE_CATALOG','--local','--persist-to',storage,'--file',catalog],{env,stdio:'inherit'})
   const [seedCode] = await once(seed,'exit')

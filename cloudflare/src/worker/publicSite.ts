@@ -19,7 +19,7 @@ export async function publicPage(request:Request,url:URL,env:Env,growth?:GrowthP
   }
   const title=growth ? growth.title+(growth.title.includes(brand)?'':' | '+brand) : page ? page.seoTitle ?? (page.title.includes(brand) ? page.title : page.title+' | '+brand) : launchEmail ? 'NumiAgent launch email' : landingSeo.title
   const description=growth?.description ?? page?.description ?? (launchEmail ? 'Manage your NumiAgent launch notification.' : landingSeo.description)
-  const scanner=path==='/scan'||path==='/es/identificar'
+  const scanner=path==='/scan'||path==='/es/identificar'||path.startsWith('/tools/')||path==='/weekly'
   const analytics=!scanner && !launchEmail && env.APP_MODE==='production' && url.origin===canonicalOrigin
   const appStoreAvailable=env.APP_STORE_AVAILABLE==='true'
   const canonical=canonicalOrigin+path

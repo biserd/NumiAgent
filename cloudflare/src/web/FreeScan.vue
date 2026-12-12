@@ -4,7 +4,7 @@ import { appStoreUrl } from './launch'
 import { measure } from './growthEvents'
 import { offerTerms,type Offer } from '../shared/growth'
 
-const {es,available,offer}=defineProps<{es:boolean;available:boolean;offer?:Offer}>()
+const {es,available,offer,campaign}=defineProps<{es:boolean;available:boolean;offer?:Offer;campaign?:string}>()
 const t=(en:string,spanish:string)=>es?spanish:en
 const photos=ref<string[]>([])
 type Match={title:string;issuer:string;denomination:string;year:string;type:string}
@@ -82,7 +82,7 @@ async function identify(){
   }catch{notice.value=t('Scan unavailable. Your selection is still here. Try again.','Búsqueda no disponible. Tus fotos siguen aquí. Vuelve a intentarlo.');measure('scan_error')}
   finally{busy.value=false}
 }
-function confirmMatch(match:Match){
+async function confirmMatch(match:Match){
   chosen.value=match
   measure('scan_confirm')
   // Generate from a narrow vocabulary. Never draw uploaded pixels, serials, OCR or free text.
@@ -108,7 +108,14 @@ function confirmMatch(match:Match){
   ctx.fillText(t('Tentative ID. Do you agree?','Identificación provisional. ¿Coincides?'),80,412,905)
   ctx.fillStyle='#dabb7d'
   ctx.font='30px sans-serif'
-  ctx.fillText('numiagent.com'+(es?'/es/identificar':'/scan'),80,560)
+  ctx.fillText('numiagent.com'+(es?'/es/identificar':'/scan')+'?via=card',80,560)
+  try{
+    const qr=await import('qrcode')
+    const code=document.createElement('canvas')
+    await qr.default.toCanvas(code,'https://numiagent.com'+(es?'/es/identificar':'/scan')+'?via=card',{width:196,margin:4})
+    ctx.drawImage(code,811,396)
+  }catch{ /* Retain the readable link if the optional QR chunk is unavailable. */ }
+  if(chosen.value!==match||!photos.value.length)return
   card.value=canvas.toDataURL('image/png')
   if(terms.value) measure('offer_view')
 }
@@ -159,7 +166,7 @@ function confirmMatch(match:Match){
       <h2>{{t('Keep your photos offline','Guarda tus fotos sin conexión')}}</h2>
       <p>{{t('Scan on your iPhone or iPad and keep both sides together in a private collection. No email needed.',
         'Escanea en tu iPhone o iPad y guarda ambas caras en una colección privada. No necesitas correo electrónico.')}}</p>
-      <a v-if="available" :href="appStoreUrl" class="button" @click="measure('store_click')">{{t('Download on the App Store','Descargar en el App Store')}}</a>
+      <a v-if="available" :href="campaign||appStoreUrl" class="button" @click="measure('store_click')">{{t('Download on the App Store','Descargar en el App Store')}}</a>
       <a :href="es?'/es':'/identify-coin-from-photo'">{{t('Tips for clearer photos','Cómo funciona')}}</a>
     </aside>
   </div>

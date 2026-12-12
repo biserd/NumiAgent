@@ -3,16 +3,23 @@ import type { GrowthPage } from '../shared/growth'
 import { categories } from '../shared/guideLabels'
 import { appStoreUrl } from './launch'
 import FreeScan from './FreeScan.vue'
+import Weekly from './Weekly.vue'
+import CollectorTools from './CollectorTools.vue'
 import AnalyticsPreference from './AnalyticsPreference.vue'
 import SiteNav from './SiteNav.vue'
 import { measure } from './growthEvents'
-import { onMounted } from 'vue'
+import { onMounted,ref } from 'vue'
+import { assignment } from './growthEvents'
 const {page,path,available}=defineProps<{page:GrowthPage;path:string;available:boolean}>()
 const es=page.language==='es'
-const scan=path==='/scan'||path==='/es/identificar'
+const scan=path==='/scan'||path==='/es/identificar'||path.endsWith('-identifier')
 const g=page.guide
 const labels=g?categories[g.category]:null
-onMounted(()=>measure())
+const button=ref('Try a free scan')
+onMounted(async()=>{
+  if(path!=='/weekly')measure()
+  if(g?.category==='us-coins')button.value=await assignment(path)??button.value
+})
 </script>
 <template>
   <div class="public-page">
@@ -20,7 +27,7 @@ onMounted(()=>measure())
       <a class="brand" :href="es?'/es':'/'"><img src="/mark.svg" width="36" height="36" alt="">Numi<span>Agent</span></a>
       <a v-if="!es && path!=='/reference'" href="/reference">Field guide</a>
       <a v-if="page.alternate" :href="page.alternate" :lang="es?'en':'es'">{{es?'English':'Español'}}</a>
-      <a v-if="!scan" class="button gold" :href="es?'/es/identificar':'/scan'">{{es?'Identificar gratis':'Try a free scan'}}</a>
+      <a v-if="!scan" class="button gold" :href="es?'/es/identificar':'/scan'">{{es?'Identificar gratis':button}}</a>
     </header>
     <main class="information">
       <div class="wrap guide">
@@ -35,7 +42,7 @@ onMounted(()=>measure())
             <p v-if="g && labels" class="eyebrow">{{labels[0]}} · {{g.denomination}} · {{g.period}}</p>
             <h1>{{page.title}}</h1>
             <p>{{page.description}}</p>
-            <a v-if="path==='/es' && available" class="button primary" :href="appStoreUrl" @click="measure('store_click')">Descargar en el App Store</a>
+            <a v-if="path==='/es' && available" class="button primary" :href="page.campaign||appStoreUrl" @click="measure('store_click')">Descargar en el App Store</a>
           </div>
           <figure v-if="g?.image">
             <img :src="'/reference/images/'+g.image.digest+'.png'" width="500" height="500" :alt="g.image.alt">
@@ -43,7 +50,9 @@ onMounted(()=>measure())
           </figure>
           <img v-else-if="path==='/es'" src="/launch-media/iphone-ipad.jpg" width="1100" height="880" alt="Galería y ficha de NumiAgent en el iPhone y el iPad">
         </div>
-        <FreeScan v-if="scan" :es="es" :available="available"/>
+        <FreeScan v-if="scan" :es="es" :available="available" :campaign="page.campaign"/>
+        <Weekly v-else-if="path==='/weekly'" :available="page.weekly"/>
+        <CollectorTools v-else-if="path.startsWith('/tools/')" :page="page" :path="path"/>
         <template v-else-if="g && labels">
           <div class="read">
             <section v-for="(para,i) in [g.front,g.back,g.check]" :key="i">
@@ -53,7 +62,7 @@ onMounted(()=>measure())
               <h2>Compare your {{g.category==='banknotes'?'note':'coin'}}</h2>
               <p>Check the suggestion against the design above. If a detail is unclear, keep it open for review.</p>
               <a class="button primary" href="/scan">Identify from photos</a>
-              <a v-if="available" :href="appStoreUrl" data-marketing-event="app_store_click">Save a collection on iPhone or iPad</a>
+              <a v-if="available" :href="page.campaign||appStoreUrl" data-marketing-event="app_store_click">Save a collection on iPhone or iPad</a>
             </section>
             <section><h2>Sources</h2><p v-for="s of g.sources" :key="s.url"><a :href="s.url">{{s.name}}</a></p><small>Reviewed {{page.reviewed}}</small></section>
           </div>
@@ -63,7 +72,8 @@ onMounted(()=>measure())
           <section><h2>Tú eliges qué compartir</h2><p>La aplicación para iPhone y iPad permite identificar piezas sin conexión. La herramienta web envía solo las fotos que elijas para la búsqueda. Puedes crear una tarjeta para pedir una segunda opinión.</p></section>
           <a href="/es/identificar" class="button primary">Probar con mis fotos</a>
         </div>
-        <section v-if="page.links.length"><h2>{{g?'Compare related issues':'Browse the field guide'}}</h2>
+        <p v-if="!es&&!scan&&path!=='/tools'"><a href="/tools">Free collector tools</a><span v-if="page.weekly&&path!=='/weekly'"> · <a href="/weekly">Join NumiAgent Weekly</a></span></p>
+        <section v-if="page.links.length&&!path.startsWith('/tools/')"><h2>{{g?'Compare related issues':path==='/tools'?'Choose a tool':'Browse the field guide'}}</h2>
           <div class="links"><a v-for="link of page.links" :key="link.path" :href="link.path">{{link.title}}</a></div>
         </section>
         <section v-else-if="path==='/reference'"><h2>Start with the details you can read</h2>

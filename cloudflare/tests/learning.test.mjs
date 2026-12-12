@@ -233,6 +233,7 @@ test('Related searches create grounded drafts, consolidate mint and value querie
   const {db,env}=seeded()
   const stubKeywords=['1983 quarter','1983 quarter value','1983 d quarter','1977 quarter','1975 quarter','1967 dime','2028 penny','email me my coins','1963 half dollar','1911 nickel','1800 penny','1985 lincoln quarter']
   for(const bad of stubKeywords.slice(6))assert.equal(candidate(bad),undefined)
+  stubKeywords.push('1964 kennedy half dollar coin','1944 s wheat penny value')
   let paid=0
   const request=async (url,init)=>{
     if(init.method==='GET'){
@@ -251,7 +252,7 @@ test('Related searches create grounded drafts, consolidate mint and value querie
   env.APP_MODE='production'
   for(let i=0;i<2;i++){await expandKeywords(env,baseTime,request);await draftSEO(env,baseTime)}
   assert.equal(paid,1)
-  assert.equal(db.prepare('SELECT count(*) n FROM seo_terms WHERE intent=?').get('covered').n,1)
+  assert.equal(db.prepare('SELECT count(*) n FROM seo_terms WHERE intent=?').get('covered').n,3)
   assert.equal(db.prepare('SELECT count(*) n FROM seo_editions').get().n,2)
   const path='/reference/us-coins/1983-quarter'
   const {id}=db.prepare('SELECT id FROM seo_editions WHERE path=?').get(path)
@@ -269,6 +270,29 @@ test('Related searches create grounded drafts, consolidate mint and value querie
   db.prepare("INSERT INTO engine_spend VALUES('balance','dataforseo','2026-12-01',9750000,NULL,'USD micros','reserved')").run()
   await expandKeywords(env,baseTime+day*7,request)
   assert.equal(paid,1)
+})
+test('Dated aliases are folded into existing guides, including legacy drafts before approval',async()=>{
+  const {draftSEO,decideSEO}=await import('../src/worker/seoEditions.ts')
+  const {candidate}=await import('../src/worker/coinResearch.ts')
+  const {db,env}=seeded()
+  const prefix='/reference/us-coins/'
+  const first='1944 s wheat penny value'
+  const terms=[first,'1964 kennedy half dollar coin','1964 quarter price','1971 half dollar','1946 penny']
+  for(const [i,q] of terms.entries())db.prepare('INSERT INTO seo_terms VALUES(?,?,?,?,?,?,?,?)')
+    .run(q,100-i,'[]','2026-12-12','2026-12-12','gap',candidate(q).path,'Previously unmatched')
+  const old=db.prepare('SELECT * FROM growth_guides WHERE path=?').get(prefix+'1944-wheat-penny')
+  db.prepare('DELETE FROM growth_guides WHERE path=?').run(old.path)
+  await draftSEO(env,baseTime)
+  const {id}=db.prepare('SELECT id FROM seo_editions WHERE topic=?').get(first)
+  db.prepare('INSERT INTO growth_guides VALUES(?,?,?,?,?,?,?,?)').run(...Object.values(old))
+  await assert.rejects(decideSEO(env,id,'publish',baseTime))
+  for(let i=0;i<2;i++)await draftSEO(env,baseTime)
+  assert.equal(db.prepare('SELECT state FROM seo_editions WHERE id=? AND reviewed IS NULL').get(id).state,'superseded')
+  const covered=db.prepare("SELECT path FROM seo_terms WHERE intent='covered' ORDER BY path").all()
+  assert.deepEqual(covered.map(t=>t.path),[old.path,prefix+'1964-kennedy-half-dollar'])
+  assert.equal(db.prepare("SELECT count(*) n FROM seo_editions WHERE state='draft'").get().n,3)
+  assert.equal(db.prepare("SELECT count(*) n FROM seo_editions WHERE state='published'").get().n,0)
+  assert.equal(db.prepare('SELECT count(*) n FROM engine_spend').get().n,0)
 })
 test('A weak page receives a concrete revision. Limited data and stale evidence cannot publish. Withdrawal restores the original.',async()=>{
   const {draftSEO,decideSEO,currentRevision}=await import('../src/worker/seoEditions.ts')

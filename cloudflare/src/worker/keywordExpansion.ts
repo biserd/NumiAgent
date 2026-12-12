@@ -2,7 +2,7 @@ import {z} from 'zod'
 import {all,one,type Env} from './core'
 import {pricing,keywordAuth,limits,reserve,settle,KeywordFailure} from './growthSources'
 import {safeQuery,normal,dayKey,monday,daySeconds} from '../shared/learning'
-import {candidate} from './coinResearch'
+import {candidate,guideCoverage} from './coinResearch'
 
 const groups=[
  ['1983 quarter value','1982 quarter','1995 penny','1960 penny','1967 dime','1971 half dollar','1963 nickel','1956 wheat penny'],
@@ -52,13 +52,14 @@ export async function expandKeywords(env:Env,time:number,http:typeof fetch=fetch
     const matches=rows.filter(([q])=>candidate(q)).slice(0,100)
     const picked=new Map([...matches,...rows.slice(0,100)])
     const known=await all<{path:string;keyword:string}>(env,"SELECT path,json_extract(record,'$.keyword') keyword FROM seo_guides")
-    const paths=new Map(known.map(g=>[normal(g.keyword),g.path]))
+    const paths=guideCoverage(known)
     const insert=env.DB.prepare(`INSERT INTO seo_terms VALUES(?,?,?,?,?,?,?,?)
       ON CONFLICT(query) DO UPDATE SET volume=excluded.volume,refreshed=excluded.refreshed,
       intent=excluded.intent,path=excluded.path,reason=excluded.reason,seed_batch=excluded.seed_batch`)
     const records=[...picked].map(([q,volume])=>{
-      const proposed=candidate(q),path=paths.get(q)??proposed?.path
-      const existing=path&&known.some(g=>g.path===path)
+      const proposed=candidate(q)
+      const existing=paths.get(q)??(proposed&&paths.get(proposed.path))
+      const path=existing??proposed?.path
       return insert.bind(q,volume,JSON.stringify(keywords),dayKey(time),dayKey(time),
         existing?'covered':proposed?'gap':'research',path??null,
         existing?'Use existing guide':proposed?'Check date and documented design':'Additional verified sources needed')

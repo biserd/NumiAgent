@@ -13,7 +13,9 @@ import { market, refreshWatchlists, watchlists } from './market'
 import { publicPage } from './publicSite'
 import { growthRoute } from './growthPages'
 import { growthApi } from './growthApi'
-import { research } from './growthResearch'
+import { engineApi, adminPage } from './growthCenter'
+import { tick } from './growthEngine'
+import { bulletin } from './weekly'
 import { exchangeRates, ocre } from './officialData'
 import { verifyPhotoRelease } from './photoRelease'
 import { guestScans } from './guestScans'
@@ -32,6 +34,8 @@ api.route('/launch-waitlist',waitlist)
 api.post('/internal/photo-release',verifyPhotoRelease)
 api.route('/guest-scans',guestScans)
 api.route('/growth',growthApi)
+api.route('/engine',engineApi)
+api.route('/weekly',bulletin)
 api.route('/guest-sales',guestSales)
 api.use('*',async(c,next)=>{
   const authorization = c.req.header('Authorization')
@@ -75,6 +79,7 @@ api.get('/references',c=>{
   return c.json(searchReferences(query.data.q,query.data.kind))
 })
 const app = router()
+app.get('/admin/growth',adminPage)
 app.route('/api/v1',api)
 app.onError((error,c)=>{
   if (error instanceof HTTPException) return c.json({error:error.message},error.status)
@@ -101,7 +106,7 @@ export default {
         response = new Response(request.method==='HEAD' ? null : 'User-agent: *\nDisallow: /\n',
           {headers:{'Content-Type':'text/plain; charset=utf-8'}})
       }
-      else if (isApi) response = await app.fetch(request,env,ctx)
+      else if (isApi || url.pathname==='/admin/growth') response = await app.fetch(request,env,ctx)
       else if (isAgent) response = await agentRequest(request,env,ctx)
       else response = await growthRoute(request,url,env,ctx,data=>publicPage(request,url,env,data)) ??
         await publicPage(request,url,env) ?? await env.ASSETS.fetch(request)
@@ -117,13 +122,18 @@ export default {
     headers.set('X-Content-Type-Options','nosniff')
     headers.set('Referrer-Policy','no-referrer')
     if (env.APP_MODE==='staging') headers.set('X-Robots-Tag','noindex, nofollow')
-    if (isApi || isAgent) headers.set('Cache-Control','no-store')
+    if (isApi || isAgent || url.pathname.startsWith('/admin/')) headers.set('Cache-Control','no-store')
+    if (url.pathname.startsWith('/admin/')) headers.set('X-Robots-Tag','noindex, nofollow')
     return new Response(response.body,{status:response.status,statusText:response.statusText,headers})
   },
   queue(batch,env) { return processQueue(env,batch) },
-  scheduled(event,env,ctx) {
-    if(event.cron==='31 6 * * MON') ctx.waitUntil(research(env,new Date(event.scheduledTime)))
-    else ctx.waitUntil(maintenance(env))
+  async scheduled(event,env,ctx) {
+    if(event.cron==='17 * * * *') ctx.waitUntil(maintenance(env))
+    const time=Math.floor(event.scheduledTime/1000)
+    if(event.cron==='*/15 * * * *'){
+      const scheduled=await env.DB.prepare("SELECT 1 FROM engine_jobs LIMIT 1").first()
+      if(!scheduled)ctx.waitUntil(tick(env,time,false,true))
+    }else ctx.waitUntil(tick(env,time,event.cron==='31 6 * * MON'))
   }
 } satisfies ExportedHandler<Env,Job>
 

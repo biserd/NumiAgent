@@ -7,7 +7,9 @@ import './style.css'
 const path=location.pathname.replace(/\/$/,'') || '/'
 const root=document.querySelector<HTMLElement>('#app')!
 const state=document.querySelector('#public-data')
-if (state || path==='/' || path===launchEmailPath || Object.hasOwn(sitePages,path)) {
+if (path==='/admin/growth') {
+  import('./GrowthCenter.vue').then(({default:Center})=>createApp(Center).mount(root))
+} else if (state || path==='/' || path===launchEmailPath || Object.hasOwn(sitePages,path)) {
   const mount=root.dataset.rendered==='server' ? createSSRApp : createApp
   const growth=state?.textContent?JSON.parse(state.textContent):undefined
   state?.remove()

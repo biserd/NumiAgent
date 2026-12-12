@@ -41,6 +41,18 @@ export interface Env {
   MARKET_PER_USER?: string
   MARKET_GLOBAL?: string
   BUDGET_ALERT_EMAIL?: string
+  GROWTH_GOOGLE_OAUTH?: string
+  GROWTH_GA_PROPERTY?: string
+  GROWTH_BING_KEY?: string
+  GROWTH_APPLE?: string
+  GROWTH_APPLE_PROVIDER?: string
+  GROWTH_DATAFORSEO_BASIC?: string
+  GROWTH_LIMITS?: string
+  GROWTH_WEEKLY?: string
+  GROWTH_MAIL_SECRET?: string
+  GROWTH_MAIL_EVENTS?: string
+  GROWTH_SOCIAL_WEBHOOK?: string
+  GROWTH_SOCIAL_TOKEN?: string
 }
 type Variables = { user: { id: string; email: string; session: string } }
 export type WebContext = Context<{ Bindings: Env; Variables: Variables }>

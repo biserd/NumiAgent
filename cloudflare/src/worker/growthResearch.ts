@@ -72,14 +72,17 @@ const envelope=z.object({success:z.literal(true),data:z.object({creditsCost:numb
   z.object({provider:z.string(),capability:z.string(),data:z.unknown(),error:z.nullish(z.unknown())})
 ).length(1)})})
 
-export async function research(env:Pick<Env,'DB'|'FIRECRAWL_API_KEY'|'RESEARCH_WEEKLY_CREDITS'|'APP_MODE'>,date:Date,http:typeof fetch=fetch) {
+export async function research(env:Pick<Env,'DB'|'FIRECRAWL_API_KEY'|'RESEARCH_WEEKLY_CREDITS'|'APP_MODE'>,date:Date,http:typeof fetch=fetch,rotate=false) {
   const budget=Number(env.RESEARCH_WEEKLY_CREDITS??0)
   if(!env.FIRECRAWL_API_KEY||!Number.isSafeInteger(budget)||budget<1) return
   const monday=new Date(date)
   monday.setUTCDate(date.getUTCDate()-(date.getUTCDay()+6)%7)
   const week=monday.toISOString().slice(0,10)
   const db=env.DB
-  for(const job of jobs){
+  const pool=['numista.com','pcgs.com','ngccoin.com','coinidentifier.com']
+  const alternate=pool[Math.floor(monday.getTime()/604800000)%pool.length]
+  const tasks=rotate?jobs.map(j=>j.domain==='numista.com'?{...j,domain:alternate,options:{...j.options,domain:alternate}}:j):jobs
+  for(const job of tasks){
     const {domain,provider,capability,options,credits}=job
     const query=provider+':'+capability+':'+domain
     // One atomic reservation per UTC week and capability, including failed and concurrent invocations.
@@ -93,7 +96,7 @@ export async function research(env:Pick<Env,'DB'|'FIRECRAWL_API_KEY'|'RESEARCH_W
     try {
       const response=await http('https://api.firecrawl.dev/v2/scrape',{method:'POST',redirect:'error',
         headers:{Authorization:'Bearer '+env.FIRECRAWL_API_KEY,'Content-Type':'application/json',
-          'x-request-id':['numi',env.APP_MODE,week,jobs.indexOf(job)].join('-')},
+          'x-request-id':['numi',env.APP_MODE,week,tasks.indexOf(job)].join('-')},
         body:JSON.stringify({alexandria:[{provider,capability,options}],timeout:18000}),signal:AbortSignal.timeout(25000)})
       if(!response.ok) throw Error('Provider unavailable')
       const {data}=envelope.parse(await response.json())

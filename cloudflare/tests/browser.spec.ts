@@ -2,8 +2,39 @@ import { expect, test } from '@playwright/test'
 import { readFile } from 'node:fs/promises'
 import { localServer } from './server.mjs'
 let server:Awaited<ReturnType<typeof localServer>>
-test.beforeAll(async()=>{server=await localServer(8792)})
+test.beforeAll(async()=>{test.setTimeout(300000);server=await localServer(8792)})
 test.afterAll(()=>server?.close())
+test('Private center, review queue and account-free collector tools',async({page})=>{
+  const base=server.url
+  const post=async (path:string,data:unknown)=>page.request.post(base+'/api/v1/'+path,{headers:{Origin:base},data})
+  const response=await post('auth/request',{email:'editor@example.test'})
+  const token=new URL((await response.json()).developmentLink).hash.slice(8)
+  expect((await post('auth/verify',{token})).ok()).toBe(true)
+  expect((await post('engine/control',{action:'bootstrap'})).ok()).toBe(true)
+  await page.goto(base+'/admin/growth')
+  await expect(page.getByText('First downloads')).toBeVisible()
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true)
+  await page.screenshot({path:'.wrangler/center-mobile.png'})
+  await page.setViewportSize({width:1330,height:890})
+  await page.screenshot({path:'.wrangler/center-desktop.png'})
+  await page.getByRole('button',{name:'Experiments'}).click()
+  await expect(page.getByText('Protocol and outcome')).toBeVisible()
+  await page.getByRole('button',{name:'Content'}).click()
+  await page.getByRole('button',{name:'media',exact:true}).first().click()
+  await expect(page.getByText('Include this reviewed version')).toBeVisible()
+  await page.context().clearCookies()
+  await page.goto(base+'/tools/sale-comparison')
+  await page.getByLabel('Auction and lot reference').fill('Example lot')
+  await page.getByLabel('Realized price').fill('42.25')
+  await page.getByRole('button',{name:'Add documented sale'}).click()
+  await expect(page.getByText(/Median sale · USD 42.25/)).toBeVisible()
+  await page.goto(base+'/tools/checklist')
+  await page.getByRole('checkbox').first().check()
+  await expect(page.getByText('1 collected · 29 missing')).toBeVisible()
+  await page.goto(base+'/tools/quiz')
+  await page.getByRole('button',{name:'Reveal answer'}).click()
+  await expect(page.getByRole('button',{name:'Next question'})).toBeVisible()
+})
 test('Free scan and local card from a Spanish landing, without an account',async({page})=>{
   const requests:string[]=[]
   page.on('request',r=>{if(r.method()==='POST') requests.push(r.url())})

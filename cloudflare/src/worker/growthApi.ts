@@ -5,7 +5,7 @@ import { identifyImageEvidence,photoImage } from './ingest'
 
 export const growthApi=router()
 const event=z.union([
-  z.object({event:z.enum(webEvents)}).strict(),
+  z.object({event:z.enum(webEvents),channel:z.enum(['card','guide','tools','spanish','scanner','web']).optional()}).strict(),
   z.object({event:z.literal('guest_visit'),stage:z.enum(guestStages)}).strict()
 ])
 const quotaKey=(c:WebContext)=>digest(new Date().toISOString().slice(0,10)+':'+(c.req.header('CF-Connecting-IP')??'local'))
@@ -20,6 +20,8 @@ growthApi.post('/events',async c=>{
   if(!parsed.success) return fail(400,'Invalid event')
   await limit(c.env,'growth_events',await quotaKey(c),80,3600)
   const metric=parsed.data.event==='guest_visit'?'ios_'+parsed.data.stage:parsed.data.event
+  if('channel' in parsed.data&&parsed.data.channel)await run(c.env,`INSERT INTO engine_channels VALUES(date('now'),?,?,1)
+    ON CONFLICT(day,channel,metric) DO UPDATE SET count=count+1`,parsed.data.channel,metric)
   await run(c.env,`INSERT INTO growth_daily(day,metric,count) VALUES(date('now'),?,1)
     ON CONFLICT(day,metric) DO UPDATE SET count=count+1`,metric)
   return c.body(null,204)

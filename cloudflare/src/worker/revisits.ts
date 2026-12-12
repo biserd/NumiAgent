@@ -32,11 +32,17 @@ export function verdict(rows:Day[],end:string,age:number){
 }
 export async function revisit(env:Env,time:number){
   const today=dayKey(time)
-  const inventory=await all<Page>(env,`SELECT path,edition,approved_on start FROM growth_guides UNION ALL
+  const inventory=await all<Page>(env,`SELECT path,edition,approved_on start FROM seo_guides UNION ALL
     SELECT path,fingerprint,date(released,'unixepoch') FROM growth_calendar WHERE state='published'`)
   for(const p of blogPosts){
     const start=p.article.updated??p.article.published
     inventory.push({path:p.path,edition:start,start})
+  }
+  const live=await all<{path:string;id:string;start:string}>(env,
+    "SELECT path,id,date(published,'unixepoch') start FROM seo_editions WHERE kind='refresh' AND state='published' AND approval=id")
+  for(const p of inventory){
+    const current=live.find(x=>x.path===p.path)
+    if(current){p.edition=current.id;p.start=current.start}
   }
   const done=await all<{path:string;edition:string;milestone:number;observed:string}>(env,'SELECT path,edition,milestone,observed FROM growth_revisits')
   const seen=new Map(done.map(r=>[r.path+':'+r.edition+':'+r.milestone,r.observed]))

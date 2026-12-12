@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import ImprovedLead from './ImprovedLead.vue'
+import type {Revision} from '../shared/growth'
 import { computed } from 'vue'
 import { developerLinks, pageBreadcrumbs, type SitePage } from './sitePages'
 import { blogDate, blogPosts } from './blogPosts'
@@ -7,7 +9,7 @@ import SiteNav from './SiteNav.vue'
 import ContactForm from './ContactForm.vue'
 import LaunchActions from './LaunchActions.vue'
 import { iosLandingPath } from './launch'
-const props=defineProps<{page:SitePage;path:string;appStoreAvailable:boolean;posts?:{path:string;title:string;description:string;date:string}[]}>()
+const props=defineProps<{page:SitePage;revision?:Revision;path:string;appStoreAvailable:boolean;posts?:{path:string;title:string;description:string;date:string}[]}>()
 const breadcrumbs=computed(()=>pageBreadcrumbs(props.path,props.page))
 </script>
 <template>
@@ -55,6 +57,7 @@ const breadcrumbs=computed(()=>pageBreadcrumbs(props.path,props.page))
           </div>
           <a class="feed-link" href="/blog/rss.xml">Subscribe via RSS</a>
         </template>
+        <ImprovedLead v-if="revision" :revision="revision"/>
         <section v-for="section in page.sections" :key="section.title" :id="section.id">
           <h2>{{section.title}}</h2>
           <p v-for="(paragraph,index) in section.paragraphs" :key="index">

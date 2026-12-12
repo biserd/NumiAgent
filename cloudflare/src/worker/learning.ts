@@ -22,7 +22,7 @@ export async function discover(env:Env,time:number) {
     sum(state='live' OR state='won') wins,sum(state IN ('lost','reverted')) losses FROM engine_tests GROUP BY cluster`)
   const ranked=await all<{snapshot:string;domain:string}>(env,`SELECT snapshot,domain FROM growth_research
     WHERE state='done' AND capability='domains/keywords' AND week>=? ORDER BY week DESC LIMIT 20`,since)
-  const pages=await all<{path:string;keyword:string}>(env,`SELECT path,json_extract(record,'$.keyword') keyword FROM growth_guides`)
+  const pages=await all<{path:string;keyword:string}>(env,`SELECT path,json_extract(record,'$.keyword') keyword FROM seo_guides`)
   const occupied=new Map(pages.map(p=>[normal(p.keyword),p.path]))
   const choices=new Map<string,Idea>()
   function add(topic:string,volume:number,position:number|null,difficulty:number,source:string,path='',clicks=0,impressions=0){
@@ -53,6 +53,9 @@ export async function discover(env:Env,time:number) {
     // Competitor position is evidence of demand, never our position.
     add(item.key,k.region_queries_count??0,null,k.difficulty??50,'Serpstat · '+r.domain+' #'+k.position)
   }
+  const expanded=await all<{query:string;volume:number;path:string|null}>(env,
+    "SELECT query,volume,path FROM seo_terms WHERE refreshed>=? ORDER BY volume DESC LIMIT 100",since)
+  for(const t of expanded)add(t.query,t.volume,null,50,'DataForSEO related searches · US',t.path??'')
   for(const r of results)add(r.query,r.volume??0,r.position,50,r.source,r.path,r.clicks,r.impressions)
   const ideas=[...choices.values()].sort((a,b)=>b.score-a.score).slice(0,100)
   for(let i=0;i<ideas.length;i+=25)await env.DB.batch(ideas.slice(i,i+25).map(v=>env.DB.prepare(`INSERT INTO engine_ideas
@@ -117,10 +120,14 @@ export async function report(env:Env,week:string,time:number) {
     learned.push('Testing “'+t.candidate+'” · '+(visits?.n??0)+' visits so far. First evaluation '+dayKey(t.ends+1800)+'.')
   }
   const changed=actions.filter(a=>['live','reverted','publish','delivery','release'].includes(a.action)).map(a=>a.action+' · '+a.subject)
-  const pending=await one<{n:number}>(env,"SELECT (SELECT count(*) FROM engine_drafts WHERE state='draft' AND kind!='newsletter')+(SELECT count(*) FROM growth_calendar WHERE state='draft') n")
+  const pending=await one<{n:number}>(env,"SELECT (SELECT count(*) FROM engine_drafts WHERE state='draft' AND kind!='newsletter')+(SELECT count(*) FROM growth_calendar WHERE state='draft')+(SELECT count(*) FROM seo_editions WHERE state='draft') n")
   const next=top.map(t=>t.topic+' — '+t.hypothesis)
   const alerts=await all<{path:string;issues:string}>(env,"SELECT path,issues FROM engine_health WHERE day=? AND issues<>'[]' LIMIT 3",dayKey(time))
   for(const row of alerts)next.unshift(row.path+' — '+JSON.parse(row.issues).join(' '))
+  const discovery=await one<{n:number;gaps:number}>(env,"SELECT count(*) n,sum(intent='gap') gaps FROM seo_terms WHERE discovered>=?",prior)
+  if(discovery?.n)learned.push(discovery.n+' new search phrases this week · '+(discovery.gaps??0)+' dated queries without a matching page at discovery.')
+  const queue=await one<{n:number}>(env,"SELECT count(*) n FROM seo_editions WHERE state='draft'")
+  if(queue?.n)next.unshift('Review '+queue.n+' proposed pages or revisions in the SEO desk.')
   const findings=await all<{path:string;milestone:number;detail:string}>(env,`SELECT path,milestone,detail FROM growth_revisits
     WHERE status='review' AND observed>=? ORDER BY observed DESC LIMIT 5`,prior)
   next.unshift(...findings.map(f=>f.path+' · day '+f.milestone+' · '+f.detail))

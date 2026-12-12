@@ -4,11 +4,13 @@ import {controls,discover,plan,evaluate,report,audit} from './learning'
 import {collect,connections,reserve,settle,KeywordFailure} from './growthSources'
 import {research} from './growthResearch'
 import {planCalendar,releaseCalendar} from './publishing'
+import {expandKeywords} from './keywordExpansion'
+import {draftSEO} from './seoEditions'
 import {revisit} from './revisits'
 import {sendDue} from './weekly'
 import {checkHealth,editorial,distribute} from './growthEditorial'
 
-const levels:Record<string,number>={calendar:2,release:3,discover:1,editorial:2,issue:2,test:3,evaluate:3,deliver:3,distribute:3,links:3}
+const levels:Record<string,number>={'expand-keywords':2,'seo-drafts':2,calendar:2,release:3,discover:1,editorial:2,issue:2,test:3,evaluate:3,deliver:3,distribute:3,links:3}
 export function schedule(time:number,env:Env,mode:number,forceResearch=false){
   const day=dayKey(time),week=monday(time),weekday=new Date(time*1000).getUTCDay()
   const sources=connections(env)
@@ -16,14 +18,14 @@ export function schedule(time:number,env:Env,mode:number,forceResearch=false){
   if(sources.searchConsole)tasks.unshift(['google',day])
   if(sources.bing)tasks.unshift(['bing',day])
   if(sources.apple)tasks.unshift(['apple',day])
-  tasks.push(['revisit',day],['calendar',day],['release',String(Math.floor(time/3600))])
+  tasks.push(['revisit',day],['seo-drafts',day],['calendar',day],['release',String(Math.floor(time/3600))])
   if(sources.mail)tasks.push(['deliver',String(Math.floor(time/3600))])
   if(sources.social)tasks.push(['distribute',String(Math.floor(time/3600))])
   if(forceResearch||weekday===1&&new Date(time*1000).getUTCHours()>=7){
     if(sources.firecrawl&&Number(env.RESEARCH_WEEKLY_CREDITS)>0)tasks.unshift(['firecrawl',week])
   }
   if(sources.dataforseo&&env.APP_MODE==='production'&&(weekday!==1||forceResearch||new Date(time*1000).getUTCHours()>=7))
-    tasks.splice(tasks.findIndex(([k])=>k==='health'),0,['dataforseo',week])
+    tasks.splice(tasks.findIndex(([k])=>k==='health'),0,['expand-keywords',week],['dataforseo',week])
   if(weekday===2||weekday===6)tasks.push(['editorial',day])
   if(weekday===3)tasks.push(['links',day])
   if(weekday===5||weekday===6)tasks.push(['review',week])
@@ -51,6 +53,12 @@ async function measuredResearch(env:Env,time:number){
 async function perform(env:Env,kind:string,time:number,exploration:number){
   switch(kind){
     case 'google':case 'apple':case 'bing':case 'dataforseo':return collect(env,kind,time)
+    case 'expand-keywords':{
+      const summary=await expandKeywords(env,time)
+      await discover(env,time)
+      return summary+' · '+await draftSEO(env,time)
+    }
+    case 'seo-drafts':return draftSEO(env,time)
     case 'remaining-volumes':return collect(env,'dataforseo',time)
     case 'firecrawl':return measuredResearch(env,time)
     case 'calendar':return planCalendar(env,time)
@@ -92,7 +100,7 @@ export async function tick(env:Env,time:number,force=false,bootstrap=false){
   const policy=await controls(env)
   if(!policy||policy.paused)return 'paused'
   // Conserve the existing provider budgets. Manual bootstrap never triggers external calls.
-  const tasks=bootstrap?[['discover',dayKey(time)],['test',dayKey(time)],['editorial',dayKey(time)],['health',dayKey(time)],['calendar',dayKey(time)],['revisit',dayKey(time)],['review',monday(time)]]:
+  const tasks=bootstrap?[['discover',dayKey(time)],['test',dayKey(time)],['editorial',dayKey(time)],['health',dayKey(time)],['calendar',dayKey(time)],['revisit',dayKey(time)],['seo-drafts',dayKey(time)],['review',monday(time)]]:
     schedule(time,env,policy.mode,force)
   if(!bootstrap&&await pendingVolumes(env,time))tasks.unshift(['remaining-volumes',monday(time)])
   await env.DB.batch([
@@ -125,7 +133,7 @@ export async function tick(env:Env,time:number,force=false,bootstrap=false){
       await run(env,"UPDATE engine_jobs SET detail=?,finished=?,state='done' WHERE id=? AND attempts=?",detail,time,j.id,j.attempts+1)
     }catch(e){
       // A paid call with an uncertain outcome requires reconciliation. Never charge it twice.
-      const retry=j.attempts<2&&!['apple','bing','google','dataforseo','remaining-volumes','firecrawl','deliver','distribute'].includes(j.kind)
+      const retry=j.attempts<2&&!['apple','bing','google','dataforseo','remaining-volumes','expand-keywords','firecrawl','deliver','distribute'].includes(j.kind)
       await env.DB.batch([env.DB.prepare('UPDATE engine_jobs SET state=?,due=?,detail=? WHERE id=? AND attempts=?')
         .bind(retry?'pending':'dead',time+3600*2**j.attempts,e instanceof KeywordFailure?e.message:'Failed. Check bindings, budgets and source schema.',j.id,j.attempts+1),
         audit(env,'job failure',j.id,{retry})])

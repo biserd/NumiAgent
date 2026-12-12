@@ -25,7 +25,7 @@ growthApi.post('/events',async c=>{
     const path=parsed.data.article
     const column=metric==='visit'?'visits':metric==='scan_start'?'starts':'confirms'
     await run(c.env,`INSERT INTO growth_views(day,path,${column}) SELECT date('now'),?,1 WHERE
-      ?=1 OR EXISTS(SELECT 1 FROM growth_guides WHERE path=?) OR EXISTS(SELECT 1 FROM growth_calendar WHERE path=? AND state='published')
+      ?=1 OR EXISTS(SELECT 1 FROM seo_guides WHERE path=?) OR EXISTS(SELECT 1 FROM growth_calendar WHERE path=? AND state='published')
       ON CONFLICT(day,path) DO UPDATE SET ${column}=${column}+1`,path,Number(blogPosts.some(p=>p.path===path)),path,path)
   }
   if('channel' in parsed.data&&parsed.data.channel)await run(c.env,`INSERT INTO engine_channels VALUES(date('now'),?,?,1)

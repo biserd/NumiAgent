@@ -3,6 +3,7 @@ import type { GrowthPage } from '../shared/growth'
 import { categories } from '../shared/guideLabels'
 import { appStoreUrl } from './launch'
 import FreeScan from './FreeScan.vue'
+import ImprovedLead from './ImprovedLead.vue'
 import Weekly from './Weekly.vue'
 import CollectorTools from './CollectorTools.vue'
 import AnalyticsPreference from './AnalyticsPreference.vue'
@@ -51,6 +52,7 @@ onMounted(async()=>{
           </figure>
           <img v-else-if="path==='/es'" src="/launch-media/iphone-ipad.jpg" width="1100" height="880" alt="Galería y ficha de NumiAgent en el iPhone y el iPad">
         </div>
+        <ImprovedLead v-if="page.revision" :revision="page.revision"/>
         <FreeScan v-if="scan" :es="es" :available="available" :campaign="page.campaign"/>
         <Weekly v-else-if="path==='/weekly'" :available="page.weekly"/>
         <CollectorTools v-else-if="path.startsWith('/tools/')" :page="page" :path="path"/>
@@ -82,7 +84,7 @@ onMounted(async()=>{
               <a class="button primary" href="/scan">Identify from photos</a>
               <a v-if="available" :href="page.campaign||appStoreUrl" data-marketing-event="app_store_click">Save a collection on iPhone or iPad</a>
             </section>
-            <section><h2>Sources</h2><p v-for="s of g.sources" :key="s.url"><a :href="s.url">{{s.name}}</a></p><small>Reviewed {{page.reviewed}}</small></section>
+            <section><h2>Sources</h2><p v-for="s of g.sources" :key="s.url"><a :href="s.url">{{s.name}}</a></p><small>Reviewed {{page.revision?.updated??page.reviewed}}</small></section>
           </div>
         </template>
         <div v-else-if="es" class="read">

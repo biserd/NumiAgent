@@ -1,7 +1,7 @@
 import {all,run,one,type Env} from './core'
 import {dayKey,daySeconds,monday} from '../shared/learning'
 import {controls,discover,plan,evaluate,report,audit} from './learning'
-import {collect,connections,reserve,settle} from './growthSources'
+import {collect,connections,reserve,settle,KeywordFailure} from './growthSources'
 import {research} from './growthResearch'
 import {planCalendar,releaseCalendar} from './publishing'
 import {revisit} from './revisits'
@@ -51,6 +51,7 @@ async function measuredResearch(env:Env,time:number){
 async function perform(env:Env,kind:string,time:number,exploration:number){
   switch(kind){
     case 'google':case 'apple':case 'bing':case 'dataforseo':return collect(env,kind,time)
+    case 'remaining-volumes':return collect(env,'dataforseo',time)
     case 'firecrawl':return measuredResearch(env,time)
     case 'calendar':return planCalendar(env,time)
     case 'release':return releaseCalendar(env,time)
@@ -77,12 +78,23 @@ async function perform(env:Env,kind:string,time:number,exploration:number){
     default:throw Error('Invalid job kind')
   }
 }
+// One catch-up pass for the other language. A previous language reservation
+// always blocks another paid submission, including when its charge is unknown.
+export async function pendingVolumes(env:Env,time:number){
+  if(env.APP_MODE!=='production'||!env.GROWTH_DATAFORSEO_BASIC)return false
+  const week=monday(time)
+  return !!await one(env,`SELECT 1 FROM engine_jobs WHERE id=? AND state='dead'
+    AND NOT EXISTS(SELECT 1 FROM engine_jobs WHERE id=?)
+    AND (SELECT count(*) FROM engine_spend WHERE id IN (?,?))=1`,
+    'dataforseo:'+week,'remaining-volumes:'+week,'dataforseo:'+week+':en','dataforseo:'+week+':es')
+}
 export async function tick(env:Env,time:number,force=false,bootstrap=false){
   const policy=await controls(env)
   if(!policy||policy.paused)return 'paused'
   // Conserve the existing provider budgets. Manual bootstrap never triggers external calls.
   const tasks=bootstrap?[['discover',dayKey(time)],['test',dayKey(time)],['editorial',dayKey(time)],['health',dayKey(time)],['calendar',dayKey(time)],['revisit',dayKey(time)],['review',monday(time)]]:
     schedule(time,env,policy.mode,force)
+  if(!bootstrap&&await pendingVolumes(env,time))tasks.unshift(['remaining-volumes',monday(time)])
   await env.DB.batch([
     env.DB.prepare('DELETE FROM growth_views WHERE day<?').bind(dayKey(time-180*daySeconds)),
     env.DB.prepare('DELETE FROM weekly_messages WHERE updated<?').bind(time-180*daySeconds),
@@ -111,11 +123,11 @@ export async function tick(env:Env,time:number,force=false,bootstrap=false){
     try{
       const detail=await perform(env,j.kind,time,gate.exploration)
       await run(env,"UPDATE engine_jobs SET detail=?,finished=?,state='done' WHERE id=? AND attempts=?",detail,time,j.id,j.attempts+1)
-    }catch{
+    }catch(e){
       // A paid call with an uncertain outcome requires reconciliation. Never charge it twice.
-      const retry=j.attempts<2&&!['apple','bing','google','dataforseo','firecrawl','deliver','distribute'].includes(j.kind)
+      const retry=j.attempts<2&&!['apple','bing','google','dataforseo','remaining-volumes','firecrawl','deliver','distribute'].includes(j.kind)
       await env.DB.batch([env.DB.prepare('UPDATE engine_jobs SET state=?,due=?,detail=? WHERE id=? AND attempts=?')
-        .bind(retry?'pending':'dead',time+3600*2**j.attempts,'Failed. Check bindings, budgets and source schema.',j.id,j.attempts+1),
+        .bind(retry?'pending':'dead',time+3600*2**j.attempts,e instanceof KeywordFailure?e.message:'Failed. Check bindings, budgets and source schema.',j.id,j.attempts+1),
         audit(env,'job failure',j.id,{retry})])
     }
   }

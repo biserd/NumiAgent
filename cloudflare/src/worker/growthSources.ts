@@ -125,6 +125,35 @@ async function apple(env:Env,time:number){
     }
   }
 }
+// Never store provider bodies, request headers or account information in job reports.
+export class KeywordFailure extends Error {}
+function keywordAuth(value:string){
+  const text=value.trim().replace(/^Basic\s+/i,'').trim()
+  const encoded=text.includes(':')?btoa(text):text.replace(/\s/g,'')
+  try{
+    if(!/^[^:\s]+:.+$/.test(atob(encoded)))throw Error()
+  }catch{throw new KeywordFailure('Check Basic credential format. No search purchased.')}
+  return 'Basic '+encoded
+}
+function statusCode(code:unknown){
+  return typeof code==='number'&&Number.isInteger(code)?code:'unknown'
+}
+async function pricing(auth:string,http:typeof fetch){
+  // The provider's free account endpoint returns the authenticated per-request rate.
+  // Read only the rate in memory. Do not persist identity, balance or other fields.
+  const response=await http('https://api.dataforseo.com/v3/appendix/user_data',{
+    method:'GET',headers:{Authorization:auth},redirect:'manual',signal:AbortSignal.timeout(20000)
+  }).catch(()=>null)
+  if(!response?.ok)throw new KeywordFailure('Rate check HTTP '+statusCode(response?.status)+'. No search purchased.')
+  const data=await response.json<{status_code:number;tasks?:{status_code:number;result?:{price?:{
+    keywords_data?:{google_ads?:{search_volume?:{live?:{priority_normal?:{cost_type:string;cost:number}[]}}}}
+  }}[]}[]}>().catch(()=>null)
+  const task=data?.tasks?.[0]
+  const rates=task?.result?.[0]?.price?.keywords_data?.google_ads?.search_volume?.live?.priority_normal
+  if(data?.status_code!==20000||task?.status_code!==20000||!Array.isArray(rates)||rates.length!==1||
+    rates[0]?.cost_type!=='per_request'||!Number.isFinite(rates[0].cost)||rates[0].cost<0||rates[0].cost>1)
+    throw new KeywordFailure('Unverified rate or rate above reservation. Provider code '+statusCode(task?.status_code??data?.status_code)+'. No search purchased.')
+}
 // One batched Google Ads Live task per language per UTC week. Reserve $1 for each
 // before dispatch. Current list price is $0.09 per task. Keep the reservation even
 // on a timeout. Fail closed on unexpected prices and never retry a billed request.
@@ -132,23 +161,31 @@ export async function keywordRefresh(env:Env,time:number,http:typeof fetch=fetch
   if(env.APP_MODE!=='production'||!env.GROWTH_DATAFORSEO_BASIC)return 'Disabled'
   const topics=await all<{topic:string;cluster:string}>(env,`SELECT topic,cluster FROM engine_ideas
     WHERE refreshed>=? ORDER BY score DESC LIMIT 200`,dayKey(time-7*86400))
-  let count=0,calls=0
+  let count=0,calls=0,auth=''
+  if(!limits(env).dataforseo?.every(v=>v>=1000000))return 'No paid search budget'
   for(const language of ['en','es']){
     const keywords=topics.filter(t=>(t.cluster==='Spanish')===(language==='es')).map(t=>normal(t.topic))
       .filter(q=>safeQuery(q)&&q.length<=80&&q.split(' ').length<=10)
     if(!keywords.length)continue
     const id='dataforseo:'+monday(time)+':'+language
+    if(await one(env,'SELECT 1 FROM engine_spend WHERE id=?',id))continue
+    if(!auth){
+      auth=keywordAuth(env.GROWTH_DATAFORSEO_BASIC)
+      await pricing(auth,http)
+    }
     if(!await reserve(env,'dataforseo',id,1000000,'USD micros',time))continue
     let actual:number|null=null
     try{
-      const response=await http('https://api.dataforseo.com/v3/keywords_data/google_ads/search_volume/live/',{
-        method:'POST',redirect:'error',signal:AbortSignal.timeout(30000),
-        headers:{Authorization:'Basic '+env.GROWTH_DATAFORSEO_BASIC,'Content-Type':'application/json'},
+      const response=await http('https://api.dataforseo.com/v3/keywords_data/google_ads/search_volume/live',{
+        method:'POST',redirect:'manual',signal:AbortSignal.timeout(90000),
+        headers:{Authorization:auth,'Content-Type':'application/json'},
         body:JSON.stringify([{keywords,location_code:2840,language_code:language}])})
-      if(!response.ok)throw Error('Provider failed')
-      const data=await response.json<{cost?:number}>()
+      if(!response.ok)throw new KeywordFailure(language+' request HTTP '+statusCode(response.status)+'. Check the reservation before any retry.')
+      const data=await response.json<{cost?:number;status_code?:number;tasks?:{status_code?:number}[]}>()
       if(typeof data.cost==='number'&&Number.isFinite(data.cost)&&data.cost>=0)actual=Math.ceil(data.cost*1e6)
-      if(actual===null||actual>1000000)throw Error('Review cost')
+      if(actual===null||actual>1000000)throw new KeywordFailure(language+' billed amount missing or over limit. Review the reservation.')
+      if(data.status_code!==20000||data.tasks?.[0]?.status_code!==20000)
+        throw new KeywordFailure(language+' provider code '+statusCode(data.tasks?.[0]?.status_code??data.status_code)+'. Check the reservation.')
       const task=z.object({status_code:z.literal(20000),tasks:z.array(z.object({status_code:z.literal(20000),
         result:z.array(z.object({keyword:z.string(),search_volume:z.number().int().nonnegative().nullable()}))})).length(1)}).parse(data).tasks[0]
       const rows=task.result.filter(r=>keywords.includes(normal(r.keyword))&&r.search_volume!==null)
@@ -156,7 +193,12 @@ export async function keywordRefresh(env:Env,time:number,http:typeof fetch=fetch
       for(let i=0;i<rows.length;i+=30)await env.DB.batch(rows.slice(i,i+30))
       count+=rows.length;calls++
       await settle(env,id,actual)
-    }catch{await settle(env,id,actual,'failed');throw Error('Review keyword refresh')}
+    }catch(e){
+      await settle(env,id,actual,'failed')
+      if(e instanceof KeywordFailure)throw e
+      const reason=e instanceof Error&&e.name==='TimeoutError'?'timed out':actual===null?'transport or response failed':'invalid results or database failure'
+      throw new KeywordFailure(language+' '+reason+'. Reconcile before any retry.')
+    }
   }
   return calls?count+' search volumes from '+calls+' US batches':'No new eligible batch or budget'
 }

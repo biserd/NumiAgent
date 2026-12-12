@@ -167,11 +167,18 @@ test('Reviews catch all five milestones without treating missing data as a failu
 test('Two language batches, no duplicate buys, conservative $10 calendar-month ceiling even on config drift',async()=>{
   const {keywordRefresh,reserve}=await import('../src/worker/growthSources.ts')
   const {env,db}=memory()
-  Object.assign(env,{APP_MODE:'production',GROWTH_DATAFORSEO_BASIC:'fixture',GROWTH_LIMITS:JSON.stringify({dataforseo:[1e9,1e9,1e9]})})
+  Object.assign(env,{APP_MODE:'production',GROWTH_DATAFORSEO_BASIC:' Basic '+btoa('example:fixture')+' ',GROWTH_LIMITS:JSON.stringify({dataforseo:[1e9,1e9,1e9]})})
   for(const [q,c] of [['1977 quarter','Coins'],['monedas antiguas','Spanish']])
     db.prepare('INSERT INTO engine_ideas VALUES(?,?,?,?,?,?,?,?)').run(q,c,'/',80,'','{}',dayKey(baseTime),'')
-  let calls=0
+  let calls=0,checks=0
   const send=async(url,init)=>{
+    assert.equal(init.headers.Authorization,'Basic '+btoa('example:fixture'))
+    if(init.method==='GET'){
+      checks++
+      assert.ok(url.endsWith('/appendix/user_data'))
+      return rateFixture(.09)
+    }
+    assert.ok(url.endsWith('/search_volume/live'))
     calls++
     const [{keywords}]=JSON.parse(init.body)
     assert.equal(keywords.length,1)
@@ -179,6 +186,7 @@ test('Two language batches, no duplicate buys, conservative $10 calendar-month c
   }
   for(let i=0;i<2;i++)await keywordRefresh(env,baseTime,send)
   assert.equal(calls,2)
+  assert.equal(checks,1)
   assert.equal(db.prepare('SELECT sum(actual) n FROM engine_spend').get().n,180000)
   assert.equal(db.prepare('SELECT count(*) n FROM engine_search').get().n,2)
   db.exec('DELETE FROM engine_spend')
@@ -186,6 +194,37 @@ test('Two language batches, no duplicate buys, conservative $10 calendar-month c
   for(let i=0;i<5;i++)assert.equal(await reserve(env,'dataforseo','r'+i,2000000,'USD micros',first+i*day*7),true)
   assert.equal(await reserve(env,'dataforseo','extra',1,'USD micros',first+day*30),false)
   assert.equal(await reserve(env,'dataforseo','next',1,'USD micros',first+day*34),true)
+})
+function rateFixture(cost){
+  const live={priority_normal:[{cost_type:'per_request',cost}]}
+  const price={keywords_data:{google_ads:{search_volume:{live}}}}
+  return Response.json({status_code:20000,tasks:[{status_code:20000,result:[{price}]}]})
+}
+test('Rate drift stops purchases. Catch-up never resubmits an uncertain English task',async()=>{
+  const {keywordRefresh}=await import('../src/worker/growthSources.ts')
+  const {pendingVolumes}=await import('../src/worker/growthEngine.ts')
+  const {db,env}=memory()
+  Object.assign(env,{APP_MODE:'production',GROWTH_DATAFORSEO_BASIC:btoa('example:fixture'),GROWTH_LIMITS:JSON.stringify({dataforseo:[2e6,2e6,1e7]})})
+  for(const [q,c] of [['1977 quarter','Coins'],['monedas antiguas','Spanish']])
+    db.prepare('INSERT INTO engine_ideas VALUES(?,?,?,?,?,?,?,?)').run(q,c,'/',80,'','{}',dayKey(baseTime),'')
+  await assert.rejects(keywordRefresh(env,baseTime,async()=>rateFixture(1.01)),/rate above/)
+  await assert.rejects(keywordRefresh(env,baseTime,async()=>new Response('private',{status:401})),/Rate check HTTP 401/)
+  assert.equal(db.prepare('SELECT count(*) n FROM engine_spend').get().n,0)
+  const languages=[]
+  const send=async(url,init)=>{
+    if(init.method==='GET')return rateFixture(.09)
+    const [{language_code,keywords}]=JSON.parse(init.body)
+    languages.push(language_code)
+    if(language_code==='en')return new Response('private',{status:504})
+    return Response.json({cost:.09,status_code:20000,tasks:[{status_code:20000,result:keywords.map(keyword=>({keyword,search_volume:20}))}]})
+  }
+  await assert.rejects(keywordRefresh(env,baseTime,send),/en request HTTP 504/)
+  db.prepare("INSERT INTO engine_jobs(id,kind,state,due) VALUES(?,'dataforseo','dead',?)").run('dataforseo:'+monday(baseTime),baseTime)
+  assert.equal(await pendingVolumes(env,baseTime),true)
+  await keywordRefresh(env,baseTime,send)
+  assert.deepEqual(languages,['en','es'])
+  assert.equal(await pendingVolumes(env,baseTime),false)
+  assert.equal(db.prepare('SELECT sum(units) n FROM engine_spend').get().n,2e6)
 })
 test('Resend sends once per confirmed new subscriber and campaign, filters other team IDs and verifies signed suppressions',async()=>{
   const {sendDue}=await import('../src/worker/weekly.ts')

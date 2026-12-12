@@ -21,6 +21,7 @@ final class TabletWorkspaceTests: XCTestCase {
         app.buttons["Done"].firstMatch.tap()
         XCTAssertTrue(sample.waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons["Start scanning"].exists)
+        XCTAssertTrue(app.buttons["Choose existing photos"].isHittable)
         let scan = app.buttons["Start scanning"].firstMatch
         XCTAssertLessThan(sample.frame.maxX, scan.frame.minX)
         XCTAssertTrue((sample.frame.minY...sample.frame.maxY).contains(scan.frame.midY))
@@ -295,6 +296,8 @@ final class GuestV1Tests: XCTestCase {
         app.buttons["Done"].firstMatch.tap()
         XCTAssertTrue(sample.waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons["Start scanning"].exists)
+        XCTAssertTrue(app.buttons["Choose existing photos"].isHittable)
+        recordScreenshot("First visit - camera or existing photos", app)
         sample.tap()
         app.buttons["Scan my own piece"].firstMatch.tap()
         XCTAssertTrue(app.buttons["Import photos"].firstMatch.waitForExistence(timeout: 10))

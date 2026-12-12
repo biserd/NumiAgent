@@ -35,6 +35,8 @@ jobs:
       NUMIS_VISION_MODEL: ${{ vars.NUMIS_VISION_MODEL }}
       NUMIS_AI_PER_USER: ${{ vars.NUMIS_AI_PER_USER }}
       NUMIS_AI_GLOBAL: ${{ vars.NUMIS_AI_GLOBAL }}
+      NUMIS_RESEARCH_WEEKLY_CREDITS: ${{ vars.NUMIS_RESEARCH_WEEKLY_CREDITS }}
+      NUMIS_PUBLIC_SCAN_GLOBAL: ${{ vars.NUMIS_PUBLIC_SCAN_GLOBAL }}
       NUMIS_MARKET_PER_USER: ${{ vars.NUMIS_MARKET_PER_USER }}
       NUMIS_MARKET_GLOBAL: ${{ vars.NUMIS_MARKET_GLOBAL }}
       NUMIS_DEPLOY_TARGET: ${{ inputs.target }}
@@ -51,6 +53,7 @@ jobs:
       - run: npm run build
       - run: node scripts/cloudflare-config.mjs "$NUMIS_DEPLOY_TARGET"
       - run: npx wrangler d1 migrations apply DB --remote --config wrangler.deploy.json
+      - run: node scripts/editorial.mjs --publish
       - run: npx wrangler deploy --config wrangler.deploy.json
       - if: inputs.target == 'production'
         run: npx wrangler deploy --config redirect/wrangler.jsonc

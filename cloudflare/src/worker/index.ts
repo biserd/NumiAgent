@@ -11,6 +11,9 @@ import { authorizeDeveloper, developerKeys } from './developer'
 import { imports, photos, processQueue, reconcileImports } from './ingest'
 import { market, refreshWatchlists, watchlists } from './market'
 import { publicPage } from './publicSite'
+import { growthRoute } from './growthPages'
+import { growthApi } from './growthApi'
+import { research } from './growthResearch'
 import { exchangeRates, ocre } from './officialData'
 import { verifyPhotoRelease } from './photoRelease'
 import { guestScans } from './guestScans'
@@ -28,6 +31,7 @@ api.post('/contact',submitContact)
 api.route('/launch-waitlist',waitlist)
 api.post('/internal/photo-release',verifyPhotoRelease)
 api.route('/guest-scans',guestScans)
+api.route('/growth',growthApi)
 api.route('/guest-sales',guestSales)
 api.use('*',async(c,next)=>{
   const authorization = c.req.header('Authorization')
@@ -99,7 +103,8 @@ export default {
       }
       else if (isApi) response = await app.fetch(request,env,ctx)
       else if (isAgent) response = await agentRequest(request,env,ctx)
-      else response = await publicPage(request,url,env) ?? await env.ASSETS.fetch(request)
+      else response = await growthRoute(request,url,env,ctx,data=>publicPage(request,url,env,data)) ??
+        await publicPage(request,url,env) ?? await env.ASSETS.fetch(request)
       if (url.pathname==='/404' && response.ok) {
         response = new Response(response.body,{status:404,headers:response.headers})
       }
@@ -116,7 +121,10 @@ export default {
     return new Response(response.body,{status:response.status,statusText:response.statusText,headers})
   },
   queue(batch,env) { return processQueue(env,batch) },
-  scheduled(_event,env,ctx) { ctx.waitUntil(maintenance(env)) }
+  scheduled(event,env,ctx) {
+    if(event.cron==='31 6 * * MON') ctx.waitUntil(research(env,new Date(event.scheduledTime)))
+    else ctx.waitUntil(maintenance(env))
+  }
 } satisfies ExportedHandler<Env,Job>
 
 async function maintenance(env:Env) {
@@ -127,6 +135,8 @@ async function maintenance(env:Env) {
     env.DB.prepare('DELETE FROM guest_scans WHERE expires<=?').bind(now()),
     env.DB.prepare('DELETE FROM guest_sale_choices WHERE expires<=?').bind(now()),
     env.DB.prepare('DELETE FROM limits WHERE window<?').bind(now()-8*86400),
+    env.DB.prepare("DELETE FROM growth_daily WHERE day < date('now','-180 days')"),
+    env.DB.prepare("DELETE FROM growth_research WHERE week < date('now','-180 days')"),
     env.DB.prepare('DELETE FROM contact_messages WHERE created<?').bind(now()-contactRetentionDays*86400),
     env.DB.prepare('DELETE FROM launch_waitlist WHERE (confirmed_at IS NULL AND requested_at<=?) OR confirmed_at<=?')
       .bind(now()-86400,now()-waitlistRetentionDays*86400)

@@ -132,6 +132,8 @@ final class AppSession: ObservableObject {
     }
 }
 
+enum FirstScan { case camera, library }
+
 @main
 @MainActor
 struct NumiAgentApp: App {
@@ -141,7 +143,7 @@ struct NumiAgentApp: App {
     @State private var linkError: String?
     @State private var signInSheet = false
     @State private var restoreSheet = false
-    @State private var scanOnOpen = false
+    @State private var scanOnOpen: FirstScan?
     #if DEBUG
     @State private var guestAcceptanceStatus = "Running guest storage checks"
     #endif
@@ -225,7 +227,10 @@ struct NumiAgentApp: App {
             if guest.active != nil { localWorkspace(account: nil) }
             else {
                 GuestWelcome(api: session.api, start: {
-                    do { try guest.openCollection(); scanOnOpen = true }
+                    do { try guest.openCollection(); scanOnOpen = .camera }
+                    catch { guest.error = error.localizedDescription }
+                }, importPhotos: {
+                    do { try guest.openCollection(); scanOnOpen = .library }
                     catch { guest.error = error.localizedDescription }
                 }, signIn: { signInSheet = true }, restore: { restoreSheet = true })
                 .guestStorageAlert(guest)

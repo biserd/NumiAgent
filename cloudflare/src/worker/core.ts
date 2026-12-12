@@ -21,6 +21,9 @@ export interface Env {
   TURNSTILE_SITE_KEY?: string
   TURNSTILE_SECRET?: string
   FIRECRAWL_API_KEY?: string
+  RESEARCH_WEEKLY_CREDITS?: string
+  PUBLIC_SCAN_PER_DAY?: string
+  PUBLIC_SCAN_GLOBAL?: string
   GOOGLE_VISION_API_KEY?: string
   NUMISTA_API_KEY?: string
   EBAY_MARKET_ENABLED?: string

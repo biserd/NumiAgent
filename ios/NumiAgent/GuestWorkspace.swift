@@ -4,11 +4,64 @@ import PhotosUI
 import SwiftUI
 import UIKit
 
+// A single first guest visit ends on process exit or after 30 minutes.
+// Only coarse milestones stay in defaults. No upload occurs without a user action.
+@MainActor
+enum FirstVisit {
+    private static let defaults = UserDefaults.standard
+    private static var began: Date?
+    static var available: Bool { defaults.bool(forKey: "visit.began") && !defaults.bool(forKey: "visit.sent") }
+    static var summary: [String: String] {
+        ["event": "guest_visit", "stage": defaults.string(forKey: "visit.stage") ?? "welcome"]
+    }
+    static func begin() {
+        guard !defaults.bool(forKey: "visit.began") else { return }
+        defaults.set(true, forKey: "visit.began")
+        began = Date()
+    }
+    static func record(match: Bool) {
+        guard let began, available, summary["stage"] != "match" else { return }
+        let seconds = Date().timeIntervalSince(began)
+        guard seconds >= 0, seconds < 1800, summary["stage"] != "fast_match" else { return }
+        defaults.set(match ? (seconds <= 60 ? "fast_match" : "match") : "scan", forKey: "visit.stage")
+    }
+    static func sent() { defaults.set(true, forKey: "visit.sent") }
+}
+
+private struct VisitFeedback: View {
+    let api: NumiAPI
+    @State private var sending = false
+    @State private var sent = false
+    @State private var failed = false
+    var body: some View {
+        if sent { Label("Summary sent", systemImage: "checkmark") }
+        else if FirstVisit.available {
+            Section {
+                Button("Share first visit summary", systemImage: "chart.bar") {
+                    sending = true
+                    Task {
+                        defer { sending = false }
+                        do {
+                            try await api.shareFirstVisit()
+                            FirstVisit.sent()
+                            sent = true
+                        } catch { failed = true }
+                    }
+                }.disabled(sending)
+                if failed { Text("Couldn’t send. Try again when connected.") }
+            } footer: {
+                Text("Optional. Tell NumiAgent whether you scanned and got a suggestion on your first visit, including whether it took under a minute. No photos, collection details or account information are sent.")
+            }
+        }
+    }
+}
+
 struct GuestWelcome: View {
     let api: NumiAPI
     @State private var samplePresented = false
     @State private var scanAfterSample = false
     let start: () -> Void
+    let importPhotos: () -> Void
     let signIn: () -> Void
     let restore: () -> Void
 
@@ -25,6 +78,7 @@ struct GuestWelcome: View {
                             VStack(alignment: .leading, spacing: 16) {
                                 introduction
                                 startButton
+                                importButton
                                 accountMenu
                             }.frame(maxWidth: .infinity, alignment: .leading)
                         }
@@ -37,6 +91,7 @@ struct GuestWelcome: View {
                     VStack(alignment: .leading, spacing: 20) {
                         identity
                         introduction
+                        importButton
                         samplePhoto(height: 190)
                         accountMenu
                     }.frame(maxWidth: 500, alignment: .leading).padding(20)
@@ -48,6 +103,7 @@ struct GuestWelcome: View {
                 }
             }
         }.background(CollectorDesign.background)
+        .onAppear { FirstVisit.begin() }
         .sheet(isPresented: $samplePresented, onDismiss: {
             if scanAfterSample { scanAfterSample = false; start() }
         }) {
@@ -114,6 +170,14 @@ struct GuestWelcome: View {
                 .foregroundStyle(CollectorDesign.onTint).frame(maxWidth: .infinity, minHeight: 44)
         }.buttonStyle(.borderedProminent)
     }
+
+    private var importButton: some View {
+        Button(action: importPhotos) {
+            Label("Choose existing photos", systemImage: "photo.on.rectangle")
+                .frame(maxWidth: .infinity, minHeight: 44)
+        }.buttonStyle(.bordered)
+            .accessibilityHint("Choose one or two photos of the same coin or banknote.")
+    }
 }
 
 private enum GuestFilter: String, CaseIterable, Identifiable {
@@ -129,7 +193,8 @@ struct GuestWorkspace: View {
     let api: NumiAPI
     let accountTitle: String?
     let openAccount: () -> Void
-    @Binding var scanOnOpen: Bool
+    @Binding var scanOnOpen: FirstScan?
+    @State private var firstImportID: UUID?
     private enum Area: String, CaseIterable, Identifiable {
         case collection = "Collection", scan = "Scan", settings = "Settings"
         var id: Self { self }
@@ -188,11 +253,12 @@ struct GuestWorkspace: View {
             }
         }
         .task {
-            if scanOnOpen {
-                scanOnOpen = false
+            if let source = scanOnOpen {
+                scanOnOpen = nil
                 act {
                     let id = try store.draft()
-                    if UIImagePickerController.isSourceTypeAvailable(.camera) { firstCameraID = id }
+                    if source == .library { firstImportID = id }
+                    else if UIImagePickerController.isSourceTypeAvailable(.camera) { firstCameraID = id }
                     editor = store.piece(id)
                 }
             }
@@ -216,9 +282,10 @@ struct GuestWorkspace: View {
                 if failures > 0 { store.error = "\(failures) photos could not be imported. The others are saved as drafts." }
             }
         }
-        .sheet(item: $editor, onDismiss: { firstCameraID = nil }) { item in
+        .sheet(item: $editor, onDismiss: { firstCameraID = nil; firstImportID = nil }) { item in
             NavigationStack {
-                GuestPieceScreen(store: store, api: api, id: item.id, openCameraOnArrival: firstCameraID == item.id, newPiece: {
+                GuestPieceScreen(store: store, api: api, id: item.id, openCameraOnArrival: firstCameraID == item.id,
+                                 openLibraryOnArrival: firstImportID == item.id, newPiece: {
                     startNew()
                 }) { editor = nil }
                 .id(item.id)
@@ -397,6 +464,7 @@ struct GuestWorkspace: View {
             Section {
                 Button(accountTitle ?? "Sign in with email", systemImage: "person.crop.circle", action: openAccount)
             } footer: { Text("Your account collection is separate. Pieces saved on this device stay here when you sign in.") }
+            VisitFeedback(api: api)
         }.navigationTitle("Settings").scrollContentBackground(.hidden).background(CollectorDesign.background)
     }
 
@@ -563,6 +631,7 @@ private struct GuestPieceScreen: View {
     let api: NumiAPI
     let id: UUID
     var openCameraOnArrival = false
+    var openLibraryOnArrival = false
     @State private var startedCamera = false
     let newPiece: (() -> Void)?
     let done: () -> Void
@@ -658,8 +727,13 @@ private struct GuestPieceScreen: View {
                     }
                 }
                 .task {
-                    guard openCameraOnArrival, !startedCamera, piece.photos.isEmpty else { return }
+                    guard !startedCamera, piece.photos.isEmpty else { return }
                     startedCamera = true
+                    if openLibraryOnArrival {
+                        photoPicker = true
+                        return
+                    }
+                    guard openCameraOnArrival else { return }
                     if AVCaptureDevice.authorizationStatus(for: .video) != .denied &&
                         AVCaptureDevice.authorizationStatus(for: .video) != .restricted { take(.front) }
                 }
@@ -1068,6 +1142,7 @@ private struct GuestPieceScreen: View {
         guard !piece.photos.isEmpty, piece.recognition == nil else { return }
         let version = photoVersion(piece)
         let urls = version.map { store.photoURL($0) }
+        FirstVisit.record(match: false)
         do {
             let result = try await Task.detached(priority: .userInitiated) {
                 try LocalRecognition.bundledResult(for: urls)
@@ -1077,6 +1152,7 @@ private struct GuestPieceScreen: View {
             try store.changePiece(id) {
                 $0.acceptRecognition(result)
             }
+            if !result.suggestions.isEmpty { FirstVisit.record(match: true) }
         } catch {
             if !Task.isCancelled { recognitionError = "Couldn’t read these photos. You can still enter details." }
         }
@@ -1119,6 +1195,7 @@ private struct GuestPieceScreen: View {
                     $0.onlineJob = nil
                 }
                 onlineCompleted = true
+                if !result.recognition.suggestions.isEmpty { FirstVisit.record(match: true) }
                 if result.recognition.suggestions.isEmpty {
                     onlineError = "No online matches found. You can still use the local suggestions or enter details yourself."
                 }

@@ -166,6 +166,16 @@ private final class APIRedirectDelegate: NSObject, URLSessionTaskDelegate, @unch
 final class NumiAPI {
     nonisolated static let origin = "https://numiagent.com"
     private static let cookieName = "__Host-numis_session"
+    // A voluntary, one-shot summary. No account session, scan key, dates or item fields.
+    func shareFirstVisit() async throws {
+        var request = URLRequest(url: URL(string: guestScanOrigin + "/api/v1/growth/events")!)
+        request.httpMethod = "POST"
+        request.setValue(guestScanOrigin, forHTTPHeaderField: "Origin")
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.httpBody = try JSONEncoder().encode(FirstVisit.summary)
+        let (_, response) = try await network.data(for: request)
+        guard (response as? HTTPURLResponse)?.statusCode == 204 else { throw URLError(.badServerResponse) }
+    }
     private let network: URLSession
     private let sessionStore = SessionKeychain()
 

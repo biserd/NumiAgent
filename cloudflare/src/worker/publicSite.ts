@@ -2,28 +2,31 @@ import { render } from '../../dist-server/render.js'
 import { brand, canonicalOrigin, landingSeo, pageBreadcrumbs, sitePages } from '../web/sitePages'
 import { appStoreUrl, iosLandingPath, launchEmailPath } from '../web/launch'
 import type { Env } from './core'
+import type { GrowthPage } from '../shared/growth'
 
 const googleMeasurementId='G-X6DV07YFCJ'
 
-export async function publicPage(request:Request,url:URL,env:Env) {
+export async function publicPage(request:Request,url:URL,env:Env,growth?:GrowthPage) {
   const path=url.pathname.replace(/\/+$/,'') || '/'
   const page=Object.hasOwn(sitePages,path) ? sitePages[path] : undefined
   const launchEmail=path===launchEmailPath
-  if (!page && path!=='/' && !launchEmail) return
+  if (!growth && !page && path!=='/' && !launchEmail) return
   if (!['GET','HEAD'].includes(request.method)) return new Response(null,{status:405,headers:{Allow:'GET, HEAD'}})
   if (url.pathname!==path) {
     const destination=new URL(url)
     destination.pathname=path
     return Response.redirect(destination,308)
   }
-  const title=page ? page.seoTitle ?? (page.title.includes(brand) ? page.title : page.title+' | '+brand) : launchEmail ? 'NumiAgent launch email' : landingSeo.title
-  const description=page?.description ?? (launchEmail ? 'Manage your NumiAgent launch notification.' : landingSeo.description)
-  const analytics=!launchEmail && env.APP_MODE==='production' && url.origin===canonicalOrigin
+  const title=growth ? growth.title+(growth.title.includes(brand)?'':' | '+brand) : page ? page.seoTitle ?? (page.title.includes(brand) ? page.title : page.title+' | '+brand) : launchEmail ? 'NumiAgent launch email' : landingSeo.title
+  const description=growth?.description ?? page?.description ?? (launchEmail ? 'Manage your NumiAgent launch notification.' : landingSeo.description)
+  const scanner=path==='/scan'||path==='/es/identificar'
+  const analytics=!scanner && !launchEmail && env.APP_MODE==='production' && url.origin===canonicalOrigin
   const appStoreAvailable=env.APP_STORE_AVAILABLE==='true'
   const canonical=canonicalOrigin+path
   const article=page?.article
   const collectionImage=path==='/' || path==='/features' || path==='/about' || path==='/privacy'
-  const image=path==='/' ? canonicalOrigin+'/launch-media/iphone-ipad.jpg' :
+  const photo=growth?.guide?.image
+  const image=photo ? canonicalOrigin+'/reference/images/'+photo.digest+'.png' : path==='/' || growth ? canonicalOrigin+'/launch-media/iphone-ipad.jpg' :
     page?.image ? canonicalOrigin+page.image.path : collectionImage ? url.origin+'/collection-hero.jpg' : canonicalOrigin+'/roman-bronze.jpg'
   const schema:Record<string,unknown>[]=article ? [{
     '@type':'BlogPosting',headline:page.title,description,url:canonical,mainEntityOfPage:canonical,
@@ -40,22 +43,36 @@ export async function publicPage(request:Request,url:URL,env:Env) {
     applicationCategory:'Reference',url:canonical,downloadUrl:appStoreUrl,
     offers:{'@type':'Offer',price:'0',priceCurrency:'USD'}
   })
-  const crumbs=pageBreadcrumbs(path,page)
+  if(growth) schema[0]={
+    '@type':growth.guide?'Article':path==='/reference'?'CollectionPage':'WebPage',
+    name:growth.title,description,url:canonical,inLanguage:growth.language,
+    ...(growth.guide?{headline:growth.title,dateModified:growth.reviewed,mainEntityOfPage:canonical,
+      author:{'@type':'Organization',name:brand,url:canonicalOrigin+'/about'},
+      citation:growth.guide.sources.map(s=>s.url),...(photo?{image:[image]}:{})}:{})
+  }
+  const crumbs=growth?.crumbs ?? pageBreadcrumbs(path,page)
   if (crumbs.length) schema.push({
     '@type':'BreadcrumbList',
     itemListElement:crumbs.map(({href,label},index)=>({'@type':'ListItem',position:index+1,name:label,item:canonicalOrigin+href}))
   })
   const structured=JSON.stringify({'@context':'https://schema.org','@graph':schema}).replace(/</g,'\\u003c')
-  const [shell,markup]=await Promise.all([env.ASSETS.fetch(new URL('/',env.APP_ORIGIN)),render(path,appStoreAvailable)])
+  const [shell,markup]=await Promise.all([env.ASSETS.fetch(new URL('/',env.APP_ORIGIN)),render(path,appStoreAvailable,growth)])
   if (!shell.ok) throw new Error('Public HTML shell is unavailable')
   const output=new HTMLRewriter()
+    .on('html',{element(el){el.setAttribute('lang',growth?.language??'en')}})
     .on('title',{element(element){element.setInnerContent(title)}})
     .on('meta[name="description"]',{element(element){element.setAttribute('content',description)}})
     .on('link[rel="canonical"]',{element(element){element.setAttribute('href',canonical)}})
     .on('head',{element(element){
+      const alternate=path==='/'?'/es':growth?.alternate
+      if(alternate){
+        const es=growth?.language==='es'
+        for(const [lang,href] of [['en',es?alternate:path],['es',es?path:alternate],['x-default',es?alternate:path]])
+          element.append('<link rel="alternate" hreflang="'+lang+'" href="'+canonicalOrigin+href+'">',{html:true})
+      }
       const metadata:Record<string,string>={
-        'og:site_name':brand,'og:type':article?'article':'website','og:title':title,'og:description':description,
-        'og:url':canonical,'og:image':image,'og:image:alt':path==='/' ? 'NumiAgent collection and identification screens on iPhone and iPad' : page?.image?.alt ?? (collectionImage ?
+        'og:site_name':brand,'og:type':article||growth?.guide?'article':'website','og:title':title,'og:description':description,
+        'og:url':canonical,'og:image':image,'og:image:alt':photo ? photo.alt : path==='/' || growth ? 'NumiAgent collection and identification screens on iPhone and iPad' : page?.image?.alt ?? (collectionImage ?
           'Two worn coins and an illustrated banknote in an archival tray' : 'Illustration of a Roman bronze coin')
       }
       if(article) {
@@ -71,6 +88,7 @@ export async function publicPage(request:Request,url:URL,env:Env) {
     }})
     .on('#app',{element(element){
       element.setAttribute('data-rendered','server')
+      if(growth) element.after('<script id="public-data" type="application/json">'+JSON.stringify(growth).replace(/</g,'\\u003c')+'</script>',{html:true})
       if (appStoreAvailable) element.setAttribute('data-app-store-available','true')
       element.setInnerContent(markup,{html:true})
     }})

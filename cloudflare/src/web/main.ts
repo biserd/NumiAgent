@@ -6,9 +6,12 @@ import './style.css'
 
 const path=location.pathname.replace(/\/$/,'') || '/'
 const root=document.querySelector<HTMLElement>('#app')!
-if (path==='/' || path===launchEmailPath || Object.hasOwn(sitePages,path)) {
+const state=document.querySelector('#public-data')
+if (state || path==='/' || path===launchEmailPath || Object.hasOwn(sitePages,path)) {
   const mount=root.dataset.rendered==='server' ? createSSRApp : createApp
-  mount(PublicSite,{path,appStoreAvailable:root.dataset.appStoreAvailable==='true'}).mount(root)
+  const growth=state?.textContent?JSON.parse(state.textContent):undefined
+  state?.remove()
+  mount(PublicSite,{path,appStoreAvailable:root.dataset.appStoreAvailable==='true',growth}).mount(root)
 } else {
   import('./App.vue').then(({default:App})=>createApp(App).mount(root))
 }

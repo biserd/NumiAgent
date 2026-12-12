@@ -14,6 +14,10 @@ export async function localServer(port) {
   const init = spawn(process.execPath,[wrangler,'d1','migrations','apply','DB','--local','--persist-to',storage],{env,stdio:'inherit'})
   const [code] = await once(init,'exit')
   if (code!==0) throw new Error('D1 local migration failed')
+  for (const args of [['scripts/editorial.mjs','--fixtures'],[wrangler,'d1','execute','DB','--local','--persist-to',storage,'--file','.wrangler/editorial/fixture.sql']]){
+    const child=spawn(process.execPath,args,{env,stdio:'inherit'})
+    if((await once(child,'exit'))[0]!==0) throw new Error('Local growth fixture setup failed')
+  }
   const catalog = join(storage,'catalog.sql')
   await writeFile(catalog,(await readFile('reference-catalog/schema.sql','utf8'))+'\n'+await readFile('tests/reference-catalog.sql','utf8'))
   const seed = spawn(process.execPath,[wrangler,'d1','execute','REFERENCE_CATALOG','--local','--persist-to',storage,'--file',catalog],{env,stdio:'inherit'})

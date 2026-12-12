@@ -76,6 +76,19 @@ export async function checkHealth(env:Env,time:number) {
     }
     await run(env,'INSERT OR REPLACE INTO engine_health VALUES(?,?,?)',today,row.path,JSON.stringify(issues))
   }
+  // Rotate through reported public search pages only. No collector URLs or secrets are fetched.
+  const metrics=await all<{path:string;recent:number;earlier:number;before:number;after:number}>(env,
+    `SELECT path,sum(CASE WHEN day>=? THEN clicks ELSE 0 END) recent,
+    sum(CASE WHEN day<? THEN clicks ELSE 0 END) earlier,
+    count(DISTINCT CASE WHEN day<? THEN day END) before,count(DISTINCT CASE WHEN day>=? THEN day END) after
+    FROM engine_search WHERE source='Google' AND day>=? AND day<? GROUP BY path`,
+    dayKey(time-10*daySeconds),dayKey(time-10*daySeconds),dayKey(time-10*daySeconds),dayKey(time-10*daySeconds),
+    dayKey(time-17*daySeconds),dayKey(time-3*daySeconds))
+  for(const m of metrics.filter(m=>m.before===7&&m.after===7&&m.earlier>=20&&m.recent<m.earlier*.7).slice(0,10)){
+    await run(env,`INSERT INTO engine_health VALUES(?,?,?)
+      ON CONFLICT(day,path) DO UPDATE SET issues=json_insert(issues,'$[#]',json_extract(excluded.issues,'$[0]'))`,
+      today,m.path,JSON.stringify(['Review two complete weeks of reported search rows. Clicks fell from '+m.earlier+' to '+m.recent+'. Check coverage and seasonality.']))
+  }
   return list.length+' guide checks'
 }
 export async function distribute(env:Env,time:number){

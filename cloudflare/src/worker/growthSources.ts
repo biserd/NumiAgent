@@ -98,7 +98,7 @@ async function apple(env:Env,time:number){
     .setAudience('appstoreconnect-v1').setIssuedAt().setExpirationTime('10m').sign(await importPKCS8(cfg.privateKey,'ES256'))
   const list=async(path:string)=>z.object({data:z.array(z.object({id:z.string(),attributes:z.record(z.string(),z.unknown())})),
     links:z.object({next:z.string().nullish()}).optional()}).parse(await get('https://api.appstoreconnect.apple.com/v1/'+path,{headers:{Authorization:'Bearer '+jwt}}))
-  for(let offset=1;offset<=3;offset++){
+  for(let offset=3;offset>=1;offset--){
     const date=dayKey(time-offset*86400)
     const instances=await list('analyticsReports/'+cfg.reportId+'/instances?filter[granularity]=DAILY&filter[processingDate]='+date)
     if(instances.links?.next)throw Error('Incomplete instance')

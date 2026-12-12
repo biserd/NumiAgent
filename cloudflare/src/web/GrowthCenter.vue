@@ -61,6 +61,7 @@ onMounted(()=>load())
 <div class="center">
   <aside><a href="/" class="word"><img src="/mark.svg" width="34" height="34" alt="">NumiAgent</a><small>Growth center</small>
     <nav aria-label="Workspace"><button v-for="p in pages" :key="p" :aria-current="page===p?'page':undefined" @click="page=p">{{p}}</button></nav>
+    <select class="compact" aria-label="Open workspace section" v-model="page"><option v-for="p in pages" :key="p">{{p}}</option></select>
     <div v-if="data" class="badge">{{data.mode}} · {{data.policy.paused?'Paused':modes[data.policy.mode]}}</div>
   </aside>
   <main>
@@ -71,11 +72,11 @@ onMounted(()=>load())
       <div v-if="data.policy.paused" class="alert">Automation is paused. Review the settings before resuming.</div>
       <template v-if="page==='Overview'">
         <p>Last 30 days · {{data.inventory[0]?.guides}} guides · {{data.leads[0]?.subscribers}} active subscribers</p>
-        <div class="grid"><article v-for="[name,value] in stats" :key="String(name)"><span>{{name}}</span><strong>{{value??'—'}}</strong></article></div>
-        <p>Missing observations appear as dashes. Web counts cover consenting tabs. Collectors confirm their own suggestions.</p>
         <div class="focus"><small>This week</small><h2>{{report?.learned[0]??'Waiting for the first report'}}</h2>
           <p>{{report?.next[0]??'The next scheduled cycle will rank topics.'}}</p>
           <button @click="page='Learning'">Review decisions →</button></div>
+        <div class="grid"><article v-for="[name,value] in stats" :key="String(name)"><span>{{name}}</span><strong>{{value??'—'}}</strong></article></div>
+        <p>Missing observations appear as dashes. Web counts cover consenting tabs. Collectors confirm their own suggestions.</p>
       </template>
       <template v-if="page==='Opportunities'">
         <h2>Search priorities</h2><p>Scores reflect search demand, likely effort and completed tests. Open a topic to see its inputs.</p>
@@ -156,5 +157,6 @@ section,.focus{margin:22px 0;padding:clamp(16px,2.5vw,32px)}
 .focus{background:#174939;color:#fffefa}details{margin:8px 0}summary{cursor:pointer}b{margin-right:15px}
 .scroll{overflow:auto;max-height:510px}th,td{padding:12px 18px;border-bottom:1px solid #d6ddd5;max-width:420px;overflow-wrap:anywhere;min-width:106px;text-align:left}th{background:#e6ede6;position:sticky;top:0}
 table{width:100%;border-collapse:collapse}pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:.88rem;max-height:420px;overflow:auto}
-@media(max-width:800px){.center{display:block}aside{padding:14px 18px}aside small{display:none}nav{display:flex;overflow:auto;margin:12px 0 0}nav button{white-space:nowrap}.badge{display:none}}
+.compact{display:none}.focus p{margin:14px 0 20px}.center main>p{margin:12px 0}.center aside nav button{text-align:left}
+@media(max-width:800px){.center{display:block}aside{padding:14px 18px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}aside small,nav,.badge{display:none}.compact{display:block;max-width:100%}.word{font-size:22px}}
 </style>

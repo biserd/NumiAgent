@@ -109,9 +109,15 @@ export async function report(env:Env,week:string,time:number) {
   const top=await all<Idea>(env,'SELECT * FROM engine_ideas ORDER BY score DESC LIMIT 5')
   const failed=await all(env,"SELECT id,state FROM engine_jobs WHERE state='dead' AND due BETWEEN ? AND ?",time-7*daySeconds,time)
   const learned=evidence.filter(t=>t.decision).map(t=>t.candidate+' — '+t.state+'. '+JSON.parse(t.decision).why)
+  for(const t of evidence.filter(t=>t.state==='running')){
+    const visits=await one<{n:number}>(env,'SELECT sum(visits) n FROM engine_counts WHERE test=?',t.id)
+    learned.push('Testing “'+t.candidate+'” · '+(visits?.n??0)+' visits so far. First evaluation '+dayKey(t.ends+1800)+'.')
+  }
   const changed=actions.filter(a=>['live','reverted','publish','delivery','release'].includes(a.action)).map(a=>a.action+' · '+a.subject)
   const pending=await one<{n:number}>(env,"SELECT count(*) n FROM engine_drafts WHERE state='draft'")
   const next=top.map(t=>t.topic+' — '+t.hypothesis)
+  const alerts=await all<{path:string;issues:string}>(env,"SELECT path,issues FROM engine_health WHERE day=? AND issues<>'[]' LIMIT 3",dayKey(time))
+  for(const row of alerts)next.unshift(row.path+' — '+JSON.parse(row.issues).join(' '))
   const body={period:[prior,dayKey(time-86400)],learned:learned.length?learned:['No completed experiment this week. Keep collecting evidence.'],
     improved:changed.length?changed:['No verified improvement to report.'],next:next.length?next:['Check research connections.'],
     pending:pending?.n,metrics,failed,actions,experiments:evidence}

@@ -1175,7 +1175,6 @@ private struct GuestPieceScreen: View {
                     $0.acceptRecognition(result)
                 }
                 onlineCompleted = true
-                if !result.recognition.suggestions.isEmpty { FirstVisit.record(match: true) }
                 return
             }
             #endif
@@ -1196,6 +1195,7 @@ private struct GuestPieceScreen: View {
                     $0.onlineJob = nil
                 }
                 onlineCompleted = true
+                if !result.recognition.suggestions.isEmpty { FirstVisit.record(match: true) }
                 if result.recognition.suggestions.isEmpty {
                     onlineError = "No online matches found. You can still use the local suggestions or enter details yourself."
                 }

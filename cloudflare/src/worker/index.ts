@@ -14,7 +14,7 @@ import { publicPage } from './publicSite'
 import { growthRoute } from './growthPages'
 import { growthApi } from './growthApi'
 import { engineApi, adminPage } from './growthCenter'
-import { tick } from './growthEngine'
+import { tick,pendingVolumes } from './growthEngine'
 import { bulletin } from './weekly'
 import { exchangeRates, ocre } from './officialData'
 import { verifyPhotoRelease } from './photoRelease'
@@ -133,7 +133,7 @@ export default {
     if(event.cron==='*/15 * * * *'){
       const scheduled=await env.DB.prepare("SELECT 1 FROM engine_jobs LIMIT 1").first()
       if(!scheduled)ctx.waitUntil(tick(env,time,false,true))
-      else if(!await env.DB.prepare("SELECT 1 FROM engine_jobs WHERE kind='calendar' LIMIT 1").first())ctx.waitUntil(tick(env,time))
+      else if(!await env.DB.prepare("SELECT 1 FROM engine_jobs WHERE kind='calendar' LIMIT 1").first()||await pendingVolumes(env,time))ctx.waitUntil(tick(env,time))
     }else ctx.waitUntil(tick(env,time,event.cron==='31 6 * * MON'))
   }
 } satisfies ExportedHandler<Env,Job>

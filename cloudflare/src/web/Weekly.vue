@@ -33,6 +33,7 @@ async function apply(event:string){
   <template v-if="!action">
     <label>Email <input type="email" required v-model="email" autocomplete="email"></label>
     <label><input type="checkbox" required v-model="consent"> Send me four welcome emails over two weeks, then one email a week. I can unsubscribe at any time.</label>
+    <p>Confirm by email to join. Resend handles delivery. Our shared email system also routes delivery and bounce details, including addresses and subject lines, to aitracker.run. Your collection stays separate.</p>
     <div ref="root"></div>
   </template>
   <label v-if="!action||action==='manage'">Interests

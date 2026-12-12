@@ -35,7 +35,7 @@ export function connections(env:Env) {
   return {firecrawl:!!env.FIRECRAWL_API_KEY,searchConsole:!!env.GROWTH_GOOGLE_OAUTH,
     ga4:!!(env.GROWTH_GOOGLE_OAUTH&&env.GROWTH_GA_PROPERTY),apple:!!env.GROWTH_APPLE,
     bing:!!env.GROWTH_BING_KEY,dataforseo:!!env.GROWTH_DATAFORSEO_BASIC,
-    campaignLinks:!!env.GROWTH_APPLE_PROVIDER,mail:!!(env.APP_MODE==='production'&&env.GROWTH_WEEKLY==='approved'&&env.GROWTH_MAIL_SECRET&&env.RESEND_WEBHOOK_SECRET&&env.RESEND_API_KEY&&env.WEEKLY_POSTAL_ADDRESS?.trim()&&limits(env).mail?.every(x=>x>0)),
+    campaignLinks:!!env.GROWTH_APPLE_PROVIDER,mail:!!(env.APP_MODE==='production'&&env.GROWTH_WEEKLY==='approved'&&(env.GROWTH_MAIL_SECRET?.length??0)>=32&&env.RESEND_WEBHOOK_SECRET&&env.RESEND_API_KEY&&env.WEEKLY_POSTAL_ADDRESS?.trim()&&limits(env).mail?.every(x=>x>0)),
     social:!!(env.GROWTH_SOCIAL_WEBHOOK&&env.GROWTH_SOCIAL_TOKEN)}
 }
 async function get(url:string,init:RequestInit={}){

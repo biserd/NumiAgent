@@ -131,6 +131,25 @@ test('Calendar has nine distinct slots. Approval is edition-specific, timed, rev
   await decideSlot(env,a.id,a.fingerprint,false,b.due)
   assert.deepEqual(await published(env),[])
 })
+test('Thirteen consecutive full weeks have no duplicate article or reversed pairing',async()=>{
+  const {planCalendar,validateSlot}=await import('../src/worker/publishing.ts')
+  const {env,db}=seeded()
+  await (await import('../src/worker/learning.ts')).discover(env,baseTime)
+  const seen=new Set()
+  for(let week=0;week<13;week++){
+    const t=baseTime+week*7*day
+    assert.match(await planCalendar(env,t),/9\/9/)
+    const rows=db.prepare("SELECT * FROM growth_calendar WHERE kind='article' AND week=?").all(monday(t+7*day))
+    assert.equal(rows.length,3)
+    for(const row of rows){
+      const pair=JSON.parse(row.payload).sources.map(s=>s.path).sort().join('|')
+      assert.ok(!seen.has(pair))
+      seen.add(pair)
+    }
+    assert.equal(await validateSlot(env,rows[0]),true)
+  }
+  assert.equal(seen.size,39)
+})
 test('Reviews catch all five milestones without treating missing data as a failure',async()=>{
   const {revisit,verdict}=await import('../src/worker/revisits.ts')
   const {env,db}=seeded()

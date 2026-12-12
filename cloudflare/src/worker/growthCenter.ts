@@ -73,7 +73,7 @@ engineApi.get('/center',async c=>{
     warnings:"SELECT * FROM engine_health WHERE issues<>'[]' AND day>=date('now','-6 days') ORDER BY day DESC LIMIT 25",
     sources:'SELECT week,domain,capability,state,billed FROM growth_research ORDER BY week DESC LIMIT 20',
     channels:"SELECT channel,metric,sum(count) n FROM engine_channels WHERE day>=date('now','-29 days') GROUP BY channel,metric",
-    leads:"SELECT COUNT(*) subscribers FROM weekly_readers WHERE confirmed IS NOT NULL AND suppressed IS NULL",
+    leads:"SELECT COUNT(*) subscribers FROM weekly_readers WHERE consent='weekly-v2' AND confirmed IS NOT NULL AND suppressed IS NULL",
     delivery:'SELECT campaign,state,count(*) n FROM weekly_deliveries GROUP BY campaign,state LIMIT 30',
     inventory:'SELECT count(*) guides FROM growth_guides',
     history:'SELECT path,version,created FROM engine_versions ORDER BY created DESC LIMIT 50',

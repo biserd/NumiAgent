@@ -53,7 +53,6 @@ export interface Env {
   RESEND_WEBHOOK_SECRET?: string
   WEEKLY_POSTAL_ADDRESS?: string
   GROWTH_MAIL_SECRET?: string
-  GROWTH_MAIL_EVENTS?: string
   GROWTH_SOCIAL_WEBHOOK?: string
   GROWTH_SOCIAL_TOKEN?: string
 }

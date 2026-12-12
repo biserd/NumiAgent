@@ -66,11 +66,32 @@ function companion(kind:Kind,r:Source):Packet{
 }
 const hash=(s:Pick<Slot,'id'|'due'|'kind'|'payload'|'path'>)=>digest(JSON.stringify([s.id,s.due,s.kind,s.path,s.payload]))
 function rankedPairs(rows:Source[]){
-  return angles.flatMap(([first,second,question,method])=>{
+  const curated=angles.flatMap(([first,second,question,method])=>{
     const a=rows.find(r=>r.g.slug===first&&r.g.category==='us-coins')
     const b=rows.find(r=>r.g.slug===second&&r.g.category==='us-coins')
     return a&&b?[{packet:comparison(a,b,question,method),score:a.score+b.score,a,b}]:[]
   }).sort((a,b)=>b.score-a.score)
+  // Prefer hand-written angles. Then compare relevant pairs in the same series of
+  // denominations. Never turn an unverified query into a fact about either coin.
+  const known=new Set(angles.map(([a,b])=>[a,b].sort().join('/')))
+  const candidates=rows.filter(r=>r.g.category==='us-coins').sort((a,b)=>a.path.localeCompare(b.path))
+  const additional:typeof curated=[]
+  for(const [i,a] of candidates.entries()){
+    for(const b of candidates.slice(i+1)){
+      if(a.g.denomination!==b.g.denomination||a.g.issuer!==b.g.issuer||a.g.front===b.g.front||a.g.back===b.g.back)continue
+      if(known.has([a.g.slug,b.g.slug].sort().join('/')))continue
+      const first=a.g.keyword,second=b.g.keyword
+      const question='Which details should you record for '+first+' and '+second+'?'
+      const method='Cover the date in each photo. Write down one detail that fits the '+first+
+        ' guide and one that fits the '+second+' guide. Uncover the dates and check the two readings. If both descriptions fit, keep the broader identification until you can verify the narrower one.'
+      const packet=comparison(a,b,question,method)
+      const title=tidy(first)+' vs '+second+' — a side-by-side photo checklist'
+      packet.title=title;packet.article!.title=title
+      packet.article!.description='Compare '+first+' and '+second+' with both sides in view. Use the photo checklist to record the design, read the date and check what remains uncertain.'
+      additional.push({packet,score:a.score+b.score,a,b})
+    }
+  }
+  return [...curated,...additional.sort((a,b)=>b.score-a.score)]
 }
 export async function planCalendar(env:Env,time:number){
   const rows=await sources(env)
@@ -78,10 +99,20 @@ export async function planCalendar(env:Env,time:number){
   const week=monday(time+7*daySeconds)
   const start=Date.parse(week+'T00:00:00Z')/1000
   const prior=await all<{id:string;subject:string;path:string;kind:Kind;week:string}>(env,
-    'SELECT id,subject,path,kind,week FROM growth_calendar WHERE kind=? OR week>=?','article',dayKey(start-28*daySeconds))
+    "SELECT id,subject,path,kind,week FROM growth_calendar WHERE (kind=? AND state!='expired') OR week>=?",'article',dayKey(start-28*daySeconds))
   const occupied=new Set(prior.map(s=>s.id)),used=new Set(prior.filter(s=>s.kind==='article').map(s=>s.path))
   const sorted=rows.slice().sort((a,b)=>b.score-a.score)
   const taken=new Set<string>()
+  const reserved=pairs.filter(p=>!used.has(p.packet.article!.path))
+  const selections=new Map<number,typeof pairs[number]>()
+  // Pick the three articles first so earlier social/video slots never take their source.
+  for(const [kind,offset] of slots){
+    if(kind!=='article'||occupied.has(week+'-'+kind+'-'+offset))continue
+    const pair=reserved.find(p=>!taken.has(p.a.path)&&!taken.has(p.b.path))
+    if(!pair)continue
+    selections.set(offset,pair)
+    taken.add(pair.a.path);taken.add(pair.b.path)
+  }
   const inserts=[]
   for(const [kind,offset,hour] of slots){
     const id=week+'-'+kind+'-'+offset
@@ -89,9 +120,9 @@ export async function planCalendar(env:Env,time:number){
     const due=start+offset*daySeconds+hour*3600
     let packet:Packet|undefined
     if(kind==='article'){
-      const pair=pairs.find(p=>!used.has(p.packet.article!.path)&&![p.a.path,p.b.path].some(path=>taken.has(path)))
+      const pair=selections.get(offset)
       if(!pair)continue
-      packet=pair.packet;used.add(packet.article!.path);taken.add(pair.a.path);taken.add(pair.b.path)
+      packet=pair.packet
     }else{
       const source=sorted.find(s=>!taken.has(s.path)&&!prior.some(p=>p.kind===kind&&p.path===s.path))
       if(!source)continue

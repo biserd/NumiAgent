@@ -38,9 +38,14 @@ export async function revisit(env:Env,time:number){
     const start=p.article.updated??p.article.published
     inventory.push({path:p.path,edition:start,start})
   }
-  const done=await all<{path:string;edition:string;milestone:number}>(env,'SELECT path,edition,milestone FROM growth_revisits')
-  const seen=new Set(done.map(r=>r.path+':'+r.edition+':'+r.milestone))
-  const due=inventory.flatMap(p=>milestones.filter(m=>p.start<=minus(today,m)&&!seen.has(p.path+':'+p.edition+':'+m))
+  const done=await all<{path:string;edition:string;milestone:number;observed:string}>(env,'SELECT path,edition,milestone,observed FROM growth_revisits')
+  const seen=new Map(done.map(r=>[r.path+':'+r.edition+':'+r.milestone,r.observed]))
+  const due=inventory.flatMap(p=>milestones.filter(m=>{
+    const observed=seen.get(p.path+':'+p.edition+':'+m)
+    // The Google importer deliberately reads three days behind today.
+    const settled=minus(p.start,-m-3)
+    return p.start<=minus(today,m)&&(!observed||env.GROWTH_GOOGLE_OAUTH&&today>=settled&&observed<settled)
+  })
     .map(m=>({...p,m,end:minus(p.start,-m)}))).sort((a,b)=>a.end.localeCompare(b.end)).slice(0,80)
   if(!due.length)return 'No milestones due'
   const days=await all<Day>(env,`SELECT path,day,visits,starts,confirms,NULL hits,NULL imps,NULL pos FROM growth_views WHERE day>=?
@@ -51,7 +56,7 @@ export async function revisit(env:Env,time:number){
     await env.DB.batch(due.slice(i,i+20).map(p=>{
       const r=verdict(days.filter(d=>d.path===p.path&&d.day>=p.start),p.end,p.m)
       if(r.status==='review')flagged++
-      return env.DB.prepare('INSERT OR IGNORE INTO growth_revisits VALUES(?,?,?,?,?,?,?)')
+      return env.DB.prepare('INSERT OR REPLACE INTO growth_revisits VALUES(?,?,?,?,?,?,?)')
         .bind(p.path,p.edition,p.m,today,r.status,r.detail,JSON.stringify(r.evidence))
     }))
   }

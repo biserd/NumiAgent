@@ -14,6 +14,7 @@ const {page,path,available}=defineProps<{page:GrowthPage;path:string;available:b
 const es=page.language==='es'
 const scan=path==='/scan'||path==='/es/identificar'||path.endsWith('-identifier')
 const g=page.guide
+const article=page.comparison
 const labels=g?categories[g.category]:null
 const button=ref('Try a free scan')
 onMounted(async()=>{
@@ -53,6 +54,23 @@ onMounted(async()=>{
         <FreeScan v-if="scan" :es="es" :available="available" :campaign="page.campaign"/>
         <Weekly v-else-if="path==='/weekly'" :available="page.weekly"/>
         <CollectorTools v-else-if="path.startsWith('/tools/')" :page="page" :path="path"/>
+        <article v-else-if="article">
+          <p class="eyebrow">Reviewed {{page.reviewed}}</p>
+          <section v-for="part of article.sections" :key="part.label">
+            <h2>{{part.label}}</h2>
+            <div class="compare">
+              <div v-for="(ref,i) in article.guides" :key="ref.path">
+                <h3><a :href="ref.path">{{ref.keyword}}</a></h3>
+                <p>{{i===0?part.left:part.right}}</p>
+              </div>
+            </div>
+          </section>
+          <section><h2>Try it on your coin</h2><p>{{article.method}}</p>
+            <a class="button primary" href="/scan">Check my coin from photos</a></section>
+          <section><h2>Sources for each identification</h2>
+            <div class="compare"><div v-for="ref in article.guides" :key="ref.path"><h3>{{ref.keyword}}</h3>
+              <p v-for="s of ref.sources" :key="s.url"><a :href="s.url">{{s.name}}</a></p></div></div></section>
+        </article>
         <template v-else-if="g && labels">
           <div class="read">
             <section v-for="(para,i) in [g.front,g.back,g.check]" :key="i">
@@ -96,6 +114,8 @@ onMounted(async()=>{
 .guide-nav .brand{margin-right:auto}
 .guide{max-width:990px;display:grid;grid-template-columns:minmax(0,1fr);gap:32px}
 .guide nav{color:#68593f;font-size:.94rem}
+.compare{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,310px),1fr));gap:12px 36px}
+.compare h3{font-size:1.2rem}.compare h3:first-letter{text-transform:uppercase}
 .intro{max-width:800px}
 .illustrated{max-width:none;display:grid;grid-template-columns:1.5fr 1fr;align-items:center;gap:36px}
 .guide img{width:100%;height:auto;object-fit:contain;border-radius:8px}

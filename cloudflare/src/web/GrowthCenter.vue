@@ -1,14 +1,16 @@
 <script setup lang="ts">
 import {ref,computed,onMounted} from 'vue'
+import PublicationCalendar from './PublicationCalendar.vue'
 type Row=Record<string,string|number>
 interface Data {
+  calendar:Row[];revisit:Row[];messages:Row[]
   mode:string;policy:{mode:number;paused:number;exploration:number}
   inventory:Row[];leads:Row[];ideas:Row[];reports:Row[];daily:Row[];costs:Row[];jobs:Row[];log:Row[];sources:Row[]
   counts:Row[];tests:Row[];drafts:Row[];history:Row[];competition:Row[];warnings:Row[];channels:Row[];delivery:Row[]
   sourcesConfigured:Record<string,boolean>;limits:Record<string,number[]>;welcome:string[][]
 }
 const data=ref<Data>()
-const pages=['Overview','Opportunities','Content','Experiments','Learning','Automation']
+const pages=['Overview','Opportunities','Calendar','Content','Experiments','Learning','Automation']
 const page=ref('Overview'),message=ref(''),busy=ref(false)
 const preview=ref(''),draft=ref<Row>(),reviewed=ref<string[]>([]),due=ref('')
 const plan=ref(3),explore=ref(20),modes=['Observe','Recommend','Assisted','Autonomous']
@@ -50,7 +52,7 @@ async function inspect(row:Row){
 const config=(pause:boolean)=>load({action:'configure',mode:plan.value,paused:pause,exploration:explore.value})
 const sections=computed(()=>{
   const d=data.value!
-  const tables:Record<string,[string,Row[]][]>={Overview:[['Daily totals',d.daily],['Acquisition channels',d.channels],['Email delivery',d.delivery]],
+  const tables:Record<string,[string,Row[]][]>={Overview:[['Daily totals',d.daily],['Acquisition channels',d.channels],['Email delivery',d.delivery],['Resend receipts',d.messages]],
     Opportunities:[['Research backlog',d.competition],['Page checks',d.warnings]],Content:[['Reviewed versions',d.history]],
     Learning:[['Decision history',d.log]],Automation:[['Last 30 days of reservations',d.costs],['Recent jobs',d.jobs],['Provider history',d.sources]]}
   return tables[page.value]??[]
@@ -79,13 +81,18 @@ onMounted(()=>load())
         <p>Missing observations appear as dashes. Web counts cover consenting tabs. Collectors confirm their own suggestions.</p>
       </template>
       <template v-if="page==='Opportunities'">
+        <h2>Page reviews</h2>
+        <p>Checked after 7, 14, 30, 60 and 90 days. Limited data leaves the page unchanged.</p>
+        <details v-for="r in data.revisit" :key="String(r.path)+r.milestone+r.observed"><summary>Day {{r.milestone}} · {{r.status}} · {{r.path}}</summary>
+          <p>{{r.detail}}</p><a :href="String(r.path)">Open page</a><pre>{{JSON.stringify(JSON.parse(String(r.evidence)),null,2)}}</pre></details>
         <h2>Search priorities</h2><p>Scores reflect search demand, likely effort and completed tests. Open a topic to see its inputs.</p>
         <details v-for="i in data.ideas" :key="i.topic"><summary><b>{{i.score}}</b> {{i.topic}} · {{i.cluster}}</summary>
           <p>{{i.hypothesis}}</p><a :href="String(i.target)">{{i.target}}</a> · {{i.evidence}}
           <pre>{{JSON.stringify(JSON.parse(String(i.inputs)),null,2)}}</pre></details>
       </template>
+      <PublicationCalendar v-if="page==='Calendar'" :rows="data.calendar" :busy="busy" :mail="data.sourcesConfigured.mail" :social="data.sourcesConfigured.social" @decide="load"/>
       <template v-if="page==='Content'">
-        <p>Review every selected draft. A brief or media approval stays private. An approved newsletter is eligible for delivery when mail is enabled. Factual pages require the separate editorial release.</p>
+        <p>This library holds private briefs and media. Open Calendar to review scheduled articles, videos, social copy and newsletters.</p>
         <div v-if="reviewed.length" class="actions"><button :disabled="busy" @click="load({action:'review',ids:reviewed,status:'approved'})">Approve {{reviewed.length}} selected</button>
           <button :disabled="busy" @click="load({action:'review',ids:reviewed,status:'rejected'})">Reject selected</button></div>
         <section v-if="preview&&draft"><h2>{{draft.path}}</h2><pre>{{preview}}</pre>
@@ -130,7 +137,7 @@ onMounted(()=>load())
         </section>
         <h2>Connections</h2><div class="grid"><p v-for="(active,name) in data.sourcesConfigured" :key="name">{{name}} · {{active?'Configured':'Off'}}</p></div>
         <h2>Limits</h2><p>Daily / weekly / monthly ceilings. Sources without a budget stay off.</p>
-        <p v-for="(values,key) in data.limits" :key="key">{{key}} · {{values.join(' / ')}}</p>
+        <p v-for="(values,key) in data.limits" :key="key">{{key}} · {{values.map(v=>key==='dataforseo'?'$'+v/1000000:v).join(' / ')}}</p>
       </template>
       <section v-for="[title,rows] in sections" :key="title"><h2>{{title}}</h2>
         <p v-if="!rows.length">No records in this window.</p>

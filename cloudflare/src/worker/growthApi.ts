@@ -1,3 +1,4 @@
+import {blogPosts} from '../web/blogPosts'
 import { z } from 'zod'
 import { boundedBody, digest, fail, isLocal, limit, router, run, sameOrigin, type WebContext } from './core'
 import { guestStages,webEvents } from '../shared/growth'
@@ -5,7 +6,7 @@ import { identifyImageEvidence,photoImage } from './ingest'
 
 export const growthApi=router()
 const event=z.union([
-  z.object({event:z.enum(webEvents),channel:z.enum(['card','guide','tools','spanish','scanner','web']).optional()}).strict(),
+  z.object({event:z.enum(webEvents),article:z.string().max(145).regex(/^\/(blog|reference\/us-coins)\/[a-z0-9-]+$/).optional(),channel:z.enum(['card','guide','tools','spanish','scanner','web']).optional()}).strict(),
   z.object({event:z.literal('guest_visit'),stage:z.enum(guestStages)}).strict()
 ])
 const quotaKey=(c:WebContext)=>digest(new Date().toISOString().slice(0,10)+':'+(c.req.header('CF-Connecting-IP')??'local'))
@@ -13,13 +14,20 @@ const quotaKey=(c:WebContext)=>digest(new Date().toISOString().slice(0,10)+':'+(
 growthApi.post('/events',async c=>{
   sameOrigin(c)
   if(c.req.header('Sec-GPC')==='1') return c.body(null,204)
-  const bytes=await boundedBody(c.req.raw,128)
+  const bytes=await boundedBody(c.req.raw,256)
   let input
   try{input=JSON.parse(new TextDecoder().decode(bytes))}catch{return fail(400,'Invalid event')}
   const parsed=event.safeParse(input)
   if(!parsed.success) return fail(400,'Invalid event')
   await limit(c.env,'growth_events',await quotaKey(c),80,3600)
   const metric=parsed.data.event==='guest_visit'?'ios_'+parsed.data.stage:parsed.data.event
+  if('article' in parsed.data&&parsed.data.article&&['visit','scan_start','scan_confirm'].includes(metric)){
+    const path=parsed.data.article
+    const column=metric==='visit'?'visits':metric==='scan_start'?'starts':'confirms'
+    await run(c.env,`INSERT INTO growth_views(day,path,${column}) SELECT date('now'),?,1 WHERE
+      ?=1 OR EXISTS(SELECT 1 FROM growth_guides WHERE path=?) OR EXISTS(SELECT 1 FROM growth_calendar WHERE path=? AND state='published')
+      ON CONFLICT(day,path) DO UPDATE SET ${column}=${column}+1`,path,Number(blogPosts.some(p=>p.path===path)),path,path)
+  }
   if('channel' in parsed.data&&parsed.data.channel)await run(c.env,`INSERT INTO engine_channels VALUES(date('now'),?,?,1)
     ON CONFLICT(day,channel,metric) DO UPDATE SET count=count+1`,parsed.data.channel,metric)
   await run(c.env,`INSERT INTO growth_daily(day,metric,count) VALUES(date('now'),?,1)

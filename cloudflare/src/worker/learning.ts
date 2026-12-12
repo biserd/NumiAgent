@@ -16,6 +16,8 @@ export async function discover(env:Env,time:number) {
   const results=await all<Obs>(env,`SELECT source,query,path,avg(position) position,sum(impressions) impressions,
     sum(clicks) clicks,max(volume) volume FROM engine_search WHERE day>=? GROUP BY source,query,path
     ORDER BY impressions DESC LIMIT 200`,since)
+  const fresh=new Map((await all<{query:string;volume:number}>(env,`SELECT query,volume FROM engine_search
+    WHERE source='DataForSEO' AND day>=? AND volume IS NOT NULL ORDER BY day`,since)).map(r=>[r.query,r.volume]))
   const history=await all<{cluster:string;wins:number;losses:number}>(env,`SELECT cluster,
     sum(state='live' OR state='won') wins,sum(state IN ('lost','reverted')) losses FROM engine_tests GROUP BY cluster`)
   const ranked=await all<{snapshot:string;domain:string}>(env,`SELECT snapshot,domain FROM growth_research
@@ -26,6 +28,7 @@ export async function discover(env:Env,time:number) {
   function add(topic:string,volume:number,position:number|null,difficulty:number,source:string,path='',clicks=0,impressions=0){
     topic=normal(topic)
     if(!safeQuery(topic))return
+    if(fresh.has(topic)&&!impressions){volume=fresh.get(topic)!;source='DataForSEO US volume · '+source}
     const cluster=classify(topic)
     const past=history.find(h=>h.cluster===cluster)
     const target=occupied.get(topic)||(safePage(path)?path:'')||
@@ -114,10 +117,13 @@ export async function report(env:Env,week:string,time:number) {
     learned.push('Testing “'+t.candidate+'” · '+(visits?.n??0)+' visits so far. First evaluation '+dayKey(t.ends+1800)+'.')
   }
   const changed=actions.filter(a=>['live','reverted','publish','delivery','release'].includes(a.action)).map(a=>a.action+' · '+a.subject)
-  const pending=await one<{n:number}>(env,"SELECT count(*) n FROM engine_drafts WHERE state='draft'")
+  const pending=await one<{n:number}>(env,"SELECT (SELECT count(*) FROM engine_drafts WHERE state='draft' AND kind!='newsletter')+(SELECT count(*) FROM growth_calendar WHERE state='draft') n")
   const next=top.map(t=>t.topic+' — '+t.hypothesis)
   const alerts=await all<{path:string;issues:string}>(env,"SELECT path,issues FROM engine_health WHERE day=? AND issues<>'[]' LIMIT 3",dayKey(time))
   for(const row of alerts)next.unshift(row.path+' — '+JSON.parse(row.issues).join(' '))
+  const findings=await all<{path:string;milestone:number;detail:string}>(env,`SELECT path,milestone,detail FROM growth_revisits
+    WHERE status='review' AND observed>=? ORDER BY observed DESC LIMIT 5`,prior)
+  next.unshift(...findings.map(f=>f.path+' · day '+f.milestone+' · '+f.detail))
   const body={period:[prior,dayKey(time-86400)],learned:learned.length?learned:['No completed experiment this week. Keep collecting evidence.'],
     improved:changed.length?changed:['No verified improvement to report.'],next:next.length?next:['Check research connections.'],
     pending:pending?.n,metrics,failed,actions,experiments:evidence}

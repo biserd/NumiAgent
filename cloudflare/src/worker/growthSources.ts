@@ -10,6 +10,10 @@ export function limits(env:Env) {
   const config=quotas.parse(JSON.parse(env.GROWTH_LIMITS||'{}'))
   const caps:Record<string,number[]>={google:free,bing:free,apple:free,firecrawl:[weekly,weekly,weekly*5],...config}
   caps.firecrawl=caps.firecrawl.map((n,i)=>Math.min(n,weekly*(i===2?5:1)))
+  if(caps.dataforseo){
+    // Limits are integer USD millionths. A deployment can reduce but never increase these ceilings.
+    caps.dataforseo=caps.dataforseo.map((v,i)=>Math.min(v,[2000000,2000000,10000000][i]))
+  }
   return caps
 }
 export async function reserve(env:Env,provider:string,id:string,units:number,unit:string,time:number){
@@ -31,7 +35,7 @@ export function connections(env:Env) {
   return {firecrawl:!!env.FIRECRAWL_API_KEY,searchConsole:!!env.GROWTH_GOOGLE_OAUTH,
     ga4:!!(env.GROWTH_GOOGLE_OAUTH&&env.GROWTH_GA_PROPERTY),apple:!!env.GROWTH_APPLE,
     bing:!!env.GROWTH_BING_KEY,dataforseo:!!env.GROWTH_DATAFORSEO_BASIC,
-    campaignLinks:!!env.GROWTH_APPLE_PROVIDER,mail:!!(env.GROWTH_WEEKLY==='approved'&&env.GROWTH_MAIL_SECRET&&env.GROWTH_MAIL_EVENTS&&env.EMAIL),
+    campaignLinks:!!env.GROWTH_APPLE_PROVIDER,mail:!!(env.APP_MODE==='production'&&env.GROWTH_WEEKLY==='approved'&&env.GROWTH_MAIL_SECRET&&env.RESEND_WEBHOOK_SECRET&&env.RESEND_API_KEY&&env.WEEKLY_POSTAL_ADDRESS?.trim()&&limits(env).mail?.every(x=>x>0)),
     social:!!(env.GROWTH_SOCIAL_WEBHOOK&&env.GROWTH_SOCIAL_TOKEN)}
 }
 async function get(url:string,init:RequestInit={}){
@@ -121,28 +125,50 @@ async function apple(env:Env,time:number){
     }
   }
 }
+// One batched Google Ads Live task per language per UTC week. Reserve $1 for each
+// before dispatch. Current list price is $0.09 per task. Keep the reservation even
+// on a timeout. Fail closed on unexpected prices and never retry a billed request.
+export async function keywordRefresh(env:Env,time:number,http:typeof fetch=fetch){
+  if(env.APP_MODE!=='production'||!env.GROWTH_DATAFORSEO_BASIC)return 'Disabled'
+  const topics=await all<{topic:string;cluster:string}>(env,`SELECT topic,cluster FROM engine_ideas
+    WHERE refreshed>=? ORDER BY score DESC LIMIT 200`,dayKey(time-7*86400))
+  let count=0,calls=0
+  for(const language of ['en','es']){
+    const keywords=topics.filter(t=>(t.cluster==='Spanish')===(language==='es')).map(t=>normal(t.topic))
+      .filter(q=>safeQuery(q)&&q.length<=80&&q.split(' ').length<=10)
+    if(!keywords.length)continue
+    const id='dataforseo:'+monday(time)+':'+language
+    if(!await reserve(env,'dataforseo',id,1000000,'USD micros',time))continue
+    let actual:number|null=null
+    try{
+      const response=await http('https://api.dataforseo.com/v3/keywords_data/google_ads/search_volume/live/',{
+        method:'POST',redirect:'error',signal:AbortSignal.timeout(30000),
+        headers:{Authorization:'Basic '+env.GROWTH_DATAFORSEO_BASIC,'Content-Type':'application/json'},
+        body:JSON.stringify([{keywords,location_code:2840,language_code:language}])})
+      if(!response.ok)throw Error('Provider failed')
+      const data=await response.json<{cost?:number}>()
+      if(typeof data.cost==='number'&&Number.isFinite(data.cost)&&data.cost>=0)actual=Math.ceil(data.cost*1e6)
+      if(actual===null||actual>1000000)throw Error('Review cost')
+      const task=z.object({status_code:z.literal(20000),tasks:z.array(z.object({status_code:z.literal(20000),
+        result:z.array(z.object({keyword:z.string(),search_volume:z.number().int().nonnegative().nullable()}))})).length(1)}).parse(data).tasks[0]
+      const rows=task.result.filter(r=>keywords.includes(normal(r.keyword))&&r.search_volume!==null)
+        .map(r=>search(env,'DataForSEO',dayKey(time),normal(r.keyword),'',null,null,null,r.search_volume,'us'))
+      for(let i=0;i<rows.length;i+=30)await env.DB.batch(rows.slice(i,i+30))
+      count+=rows.length;calls++
+      await settle(env,id,actual)
+    }catch{await settle(env,id,actual,'failed');throw Error('Review keyword refresh')}
+  }
+  return calls?count+' search volumes from '+calls+' US batches':'No new eligible batch or budget'
+}
 export async function collect(env:Env,provider:string,time:number){
+  if(provider==='dataforseo')return keywordRefresh(env,time)
   const day=dayKey(time),id=provider+':'+day
-  const paid=provider==='dataforseo'
-  const units=paid?limits(env).dataforseo?.[0]:1
-  if(!units||!await reserve(env,provider,id,units,paid?'USD micros':'syncs',time))return 'Cached or budget unavailable'
-  let actual:number|null=null
+  if(!await reserve(env,provider,id,1,'syncs',time))return 'Cached or budget unavailable'
   try{
     if(provider==='google')await google(env,dayKey(time-3*86400))
     if(provider==='apple')await apple(env,time)
     if(provider==='bing')await bing(env,day)
-    if(paid){
-      const keywords=await all<{topic:string}>(env,'SELECT topic FROM engine_ideas ORDER BY score DESC LIMIT 20')
-      if(!keywords.length){await settle(env,id,0,'empty');return 'Waiting for topics'}
-      const response=await get('https://api.dataforseo.com/v3/keywords_data/google_ads/search_volume/live/',{
-        method:'POST',headers:{Authorization:'Basic '+env.GROWTH_DATAFORSEO_BASIC,'Content-Type':'application/json'},
-        body:JSON.stringify([{keywords:keywords.map(x=>x.topic),location_code:2840,language_code:'en'}])})
-      const result=z.object({cost:num,tasks:z.array(z.object({result:z.array(z.object({keyword:z.string(),search_volume:num.nullable()}))}))}).parse(response)
-      actual=Math.ceil(result.cost*1e6)
-      const rows=result.tasks[0].result.filter(r=>safeQuery(r.keyword)).map(r=>search(env,'DataForSEO',day,normal(r.keyword),'',null,null,null,r.search_volume,'us'))
-      if(rows.length)await env.DB.batch(rows)
-    }
-    await settle(env,id,actual??1)
+    await settle(env,id,1)
     return 'Synced '+provider
-  }catch{await settle(env,id,actual,'failed');throw Error('Source failed')}
+  }catch{await settle(env,id,null,'failed');throw Error('Source failed')}
 }

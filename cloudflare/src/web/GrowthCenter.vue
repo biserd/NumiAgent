@@ -1,16 +1,17 @@
 <script setup lang="ts">
 import {ref,computed,onMounted} from 'vue'
+import SeoDesk from './SeoDesk.vue'
 import PublicationCalendar from './PublicationCalendar.vue'
 type Row=Record<string,string|number>
 interface Data {
-  calendar:Row[];revisit:Row[];messages:Row[]
+  seo:Row[];related:Row[];calendar:Row[];revisit:Row[];messages:Row[]
   mode:string;policy:{mode:number;paused:number;exploration:number}
   inventory:Row[];leads:Row[];ideas:Row[];reports:Row[];daily:Row[];costs:Row[];jobs:Row[];log:Row[];sources:Row[]
   counts:Row[];tests:Row[];drafts:Row[];history:Row[];competition:Row[];warnings:Row[];channels:Row[];delivery:Row[]
   sourcesConfigured:Record<string,boolean>;limits:Record<string,number[]>;welcome:string[][]
 }
 const data=ref<Data>()
-const pages=['Overview','Opportunities','Calendar','Content','Experiments','Learning','Automation']
+const pages=['Overview','Opportunities','SEO desk','Calendar','Content','Experiments','Learning','Automation']
 const page=ref('Overview'),message=ref(''),busy=ref(false)
 const preview=ref(''),draft=ref<Row>(),reviewed=ref<string[]>([]),due=ref('')
 const plan=ref(3),explore=ref(20),modes=['Observe','Recommend','Assisted','Autonomous']
@@ -74,6 +75,7 @@ onMounted(()=>load())
       <div v-if="data.policy.paused" class="alert">Automation is paused. Review the settings before resuming.</div>
       <template v-if="page==='Overview'">
         <p>Last 30 days · {{data.inventory[0]?.guides}} guides · {{data.leads[0]?.subscribers}} active subscribers</p>
+        <p v-if="data.seo.some(r=>r.state==='draft')"><button @click="page='SEO desk'">Review new pages and revisions →</button></p>
         <div class="focus"><small>This week</small><h2>{{report?.learned[0]??'Waiting for the first report'}}</h2>
           <p>{{report?.next[0]??'The next scheduled cycle will rank topics.'}}</p>
           <button @click="page='Learning'">Review decisions →</button></div>
@@ -90,6 +92,7 @@ onMounted(()=>load())
           <p>{{i.hypothesis}}</p><a :href="String(i.target)">{{i.target}}</a> · {{i.evidence}}
           <pre>{{JSON.stringify(JSON.parse(String(i.inputs)),null,2)}}</pre></details>
       </template>
+      <SeoDesk v-if="page==='SEO desk'" :rows="data.seo" :terms="data.related" :busy="busy" :active="data.policy.mode===3&&!data.policy.paused" @decide="load"/>
       <PublicationCalendar v-if="page==='Calendar'" :rows="data.calendar" :busy="busy" :mail="data.sourcesConfigured.mail" :social="data.sourcesConfigured.social" @decide="load"/>
       <template v-if="page==='Content'">
         <p>This library holds private briefs and media. Open Calendar to review scheduled articles, videos, social copy and newsletters.</p>

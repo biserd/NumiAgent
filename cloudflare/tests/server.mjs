@@ -19,8 +19,10 @@ export async function localServer(port) {
     if((await once(child,'exit'))[0]!==0) throw new Error('Local growth fixture setup failed')
   }
   const catalog = join(storage,'catalog.sql')
+  const testSeo="INSERT INTO seo_terms VALUES('1983 quarter value',120,'[]',date('now'),date('now'),'gap','/reference/us-coins/1983-quarter','Local test fixture');"
+    +" INSERT INTO growth_revisits VALUES('/blog/photograph-coins-and-banknotes','2026-11-29',7,date('now'),'review','Few scan starts. Test a more relevant invitation.','{}'); "
   const admin = spawn(process.execPath,[wrangler,'d1','execute','DB','--local','--persist-to',storage,
-    '--command',"INSERT INTO engine_admin VALUES('"+(await import('node:crypto')).createHash('sha256').update('editor@example.test').digest('hex')+"')"],{env,stdio:'inherit'})
+    '--command',testSeo+"INSERT INTO engine_admin VALUES('"+(await import('node:crypto')).createHash('sha256').update('editor@example.test').digest('hex')+"')"],{env,stdio:'inherit'})
   if((await once(admin,'exit'))[0]!==0) throw Error('Local growth admin setup failed')
   await writeFile(catalog,(await readFile('reference-catalog/schema.sql','utf8'))+'\n'+await readFile('tests/reference-catalog.sql','utf8'))
   const seed = spawn(process.execPath,[wrangler,'d1','execute','REFERENCE_CATALOG','--local','--persist-to',storage,'--file',catalog],{env,stdio:'inherit'})

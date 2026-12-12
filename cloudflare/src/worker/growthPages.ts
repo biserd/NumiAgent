@@ -1,3 +1,4 @@
+import {currentRevision} from './seoEditions'
 import {published} from './publishing'
 import {sitePages} from '../web/sitePages'
 import { all,one,digest,type Env } from './core'
@@ -15,6 +16,11 @@ const spanish={href:'/es',label:'Inicio'}
 type Link={path:string;title:string}
 type Row={record:string;approved_on:string}
 async function page(env:Env,path:string):Promise<GrowthPage|undefined> {
+  if(sitePages[path]?.article){
+    const active=await currentRevision(env,path)
+    if(!active)return
+    return {staticPost:true,revision:active.copy,title:active.copy.title,description:active.copy.description,language:'en',links:[],crumbs:[]}
+  }
   if(path==='/blog'){
     const posts=(await published(env)).map(({article,...meta})=>meta)
     return {title:sitePages[path].title,description:sitePages[path].description,language:'en',crumbs:[home,{href:path,label:'Blog'}],links:[],posts}
@@ -57,17 +63,17 @@ async function page(env:Env,path:string):Promise<GrowthPage|undefined> {
       crumbs:[es?spanish:home,{href:path,label:es?'Identificar':'Scanner'}]}
   }
   if(path==='/reference') {
-    const links=await all<Link>(env,'SELECT path,title FROM growth_guides ORDER BY category,title')
+    const links=await all<Link>(env,'SELECT path,title FROM seo_guides ORDER BY category,title')
     return {title:'Coin and banknote field guide',language:'en',crumbs:[home,reference],links,
       description:'Compare both sides of a piece, read mint marks and check the evidence before choosing a date or variety.'}
   }
-  const row=await one<Row>(env,'SELECT record,approved_on FROM growth_guides WHERE path=?',path)
+  const row=await one<Row>(env,'SELECT record,approved_on FROM seo_guides WHERE path=?',path)
   if(!row) return
   const g=guideSchema.parse(JSON.parse(row.record))
   if(guidePath(g)!==path) return
-  const links=await all<Link>(env,`SELECT path,title FROM growth_guides WHERE path<>?
+  const links=await all<Link>(env,`SELECT path,title FROM seo_guides WHERE path<>?
     ORDER BY category=? DESC,json_extract(record,'$.denomination')=? DESC,
-    (SELECT weight FROM engine_link_scores s,engine_control c WHERE s.path=growth_guides.path AND c.mode=3 AND c.paused=0) DESC,title LIMIT 4`,path,g.category,g.denomination)
+    (SELECT weight FROM engine_link_scores s,engine_control c WHERE s.path=seo_guides.path AND c.mode=3 AND c.paused=0) DESC,title LIMIT 4`,path,g.category,g.denomination)
   return {title:g.title,description:g.summary,language:'en',guide:g,links,reviewed:row.approved_on,
     crumbs:[home,reference,{href:path,label:g.keyword}]}
 }
@@ -78,14 +84,15 @@ export async function growthRoute(request:Request,url:URL,env:Env,ctx:ExecutionC
   const image=/^\/reference\/images\/([a-f0-9]{64})\.png$/.exec(path)?.[1]
   const sitemap=path==='/sitemap.xml'
   const feed=path==='/blog/rss.xml'
-  const dynamicBlog=path==='/blog'||(/^\/blog\/compare-[a-z0-9-]+-and-[a-z0-9-]+$/.test(path)&&!Object.hasOwn(sitePages,path))
+  const dynamicBlog=!!sitePages[path]?.article||path==='/blog'||(/^\/blog\/compare-[a-z0-9-]+-and-[a-z0-9-]+$/.test(path)&&!Object.hasOwn(sitePages,path))
   const paths=env.APP_MODE==='production'?[...publicPaths]:[...publicPaths,...Object.keys(draftTools).map(k=>'/tools/'+k)]
   if(path==='/weekly')paths.push(path)
   if(!dynamicBlog && !feed && !paths.includes(path) && !sitemap && !image && !/^\/reference\/(us-coins|world-coins|ancient-coins|banknotes)\/[a-z0-9-]{1,80}$/.test(path)) return
   if(!['GET','HEAD'].includes(request.method)) return new Response(null,{status:405,headers:{Allow:'GET, HEAD'}})
   if(path!==url.pathname) return Response.redirect(url.origin+path+url.search,308)
   // Only canonical public assets. Never cache collection data or a request-specific shell.
-  const cache=env.APP_MODE==='production'&&!feed&&!dynamicBlog&&!sitemap&&path!=='/weekly'?await caches.open('numiagent-reference-v2'):undefined
+  const mutable=dynamicBlog||path==='/reference'||path.startsWith('/reference/')&&!image
+  const cache=env.APP_MODE==='production'&&!mutable&&!feed&&!dynamicBlog&&!sitemap&&path!=='/weekly'?await caches.open('numiagent-reference-v2'):undefined
   const key=new Request(url.origin+path)
   let response=await cache?.match(key)
   if(!response){
@@ -107,16 +114,33 @@ export async function growthRoute(request:Request,url:URL,env:Env,ctx:ExecutionC
     }else if(sitemap){
       const base=await env.ASSETS.fetch(new URL(path,env.APP_ORIGIN))
       if(!base.ok) throw Error('Missing static sitemap')
-      const links=await all<{path:string;approved_on:string}>(env,'SELECT path,approved_on FROM growth_guides ORDER BY path')
+      const links=await all<{path:string;approved_on:string}>(env,'SELECT path,approved_on FROM seo_guides ORDER BY path')
       for(const r of await published(env))links.push({path:r.path,approved_on:r.date})
+      const edits=await all<{path:string;updated:string}>(env,"SELECT path,date(published,'unixepoch') updated FROM seo_editions WHERE kind='refresh' AND state='published' AND approval=id")
+      let xml=await base.text()
+      for(const edit of edits){
+        const link=links.find(l=>l.path===edit.path)
+        if(link)link.approved_on=edit.updated
+        else if(sitePages[edit.path]?.article){
+          const loc='<loc>'+canonicalOrigin+edit.path+'</loc>'
+          xml=xml.replace(/<url>[\s\S]*?<\/url>/g,row=>row.includes(loc)?row.replace(/<lastmod>.*?<\/lastmod>/,'').replace(loc,loc+'<lastmod>'+edit.updated+'</lastmod>'):row)
+        }
+      }
       const extra=[...paths.map(p=>({path:p,approved_on:''})),...links].map(row=>{
         if(!/^\/[a-z0-9/-]+$/.test(row.path)||row.approved_on && !/^\d{4}-\d\d-\d\d$/.test(row.approved_on)) throw Error('Invalid sitemap entry')
         return '<url><loc>'+canonicalOrigin+row.path+'</loc>'+(row.approved_on?'<lastmod>'+row.approved_on+'</lastmod>':'')+'</url>'
       }).join('')
-      response=new Response((await base.text()).replace('</urlset>',extra+'</urlset>'),{headers:{'Content-Type':'application/xml; charset=utf-8'}})
+      response=new Response(xml.replace('</urlset>',extra+'</urlset>'),{headers:{'Content-Type':'application/xml; charset=utf-8'}})
     }else{
       const data=await page(env,path)
+      if(!data&&sitePages[path]?.article)return
       if(!data) return new Response('Reference unavailable',{status:404,headers:{'X-Robots-Tag':'noindex'}})
+      if(data.guide||data.comparison){
+        const active=await currentRevision(env,path)
+        if(active){
+          data.revision=active.copy;data.title=active.copy.title;data.description=active.copy.description
+        }
+      }
       data.weekly=enabled(env)
       if(env.GROWTH_APPLE_PROVIDER&&/^\d+$/.test(env.GROWTH_APPLE_PROVIDER)){
         const channel=path.startsWith('/tools')?'tools':data.guide?'guide':data.language==='es'?'es':'scanner'
@@ -125,7 +149,7 @@ export async function growthRoute(request:Request,url:URL,env:Env,ctx:ExecutionC
       response=await render(data)
     }
     if(!response) return
-    response.headers.set('Cache-Control',path==='/weekly'||dynamicBlog||sitemap||feed?'no-store':'public, max-age=60, s-maxage=300')
+    response.headers.set('Cache-Control',path==='/weekly'||mutable||sitemap||feed?'no-store':'public, max-age=60, s-maxage=300')
     if(path==='/weekly')response.headers.set('X-Robots-Tag','noindex, nofollow')
     if(cache && response.ok && request.method==='GET') ctx.waitUntil(cache.put(key,response.clone()))
   }

@@ -10,7 +10,10 @@ export interface Comparison {
   sections:{label:string;left:string;right:string}[]
   guides:{title:string;keyword:string;path:string;sources:Guide['sources']}[]
 }
+export type Revision={title:string;description:string;heading:string;body:string;action:string;updated:string}
 export interface GrowthPage {
+  revision?:Revision
+  staticPost?:boolean
   posts?:{path:string;title:string;description:string;date:string}[]
   comparison?:Comparison
   hints?:{title:string;path:string;clue:string;check:string}[]

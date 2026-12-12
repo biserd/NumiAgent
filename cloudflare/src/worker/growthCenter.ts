@@ -1,3 +1,4 @@
+import {decideSEO} from './seoEditions'
 import {decideSlot} from './publishing'
 import { z } from 'zod'
 import {currentUser} from './auth'
@@ -58,6 +59,8 @@ engineApi.use('*',async(c,next)=>{
 engineApi.get('/center',async c=>{
   const env=c.env
   const queries={
+    seo:"SELECT id,kind,path,topic,state,created,published FROM seo_editions WHERE state IN ('draft','published') ORDER BY state='draft' DESC,created DESC LIMIT 150",
+    related:"SELECT query,volume,intent,path,reason,refreshed FROM seo_terms ORDER BY refreshed DESC,volume DESC LIMIT 200",
     calendar:"SELECT id,slot.week,kind,due,subject,path,state,fingerprint,reason,released FROM growth_calendar slot WHERE week>=date('now','-21 days') OR state='published' ORDER BY due DESC LIMIT 120",
     revisit:"SELECT path,milestone,status,detail,observed,evidence FROM growth_revisits ORDER BY status='review' DESC,observed DESC LIMIT 100",
     messages:"SELECT status,count(*) n FROM weekly_messages GROUP BY status",
@@ -75,7 +78,7 @@ engineApi.get('/center',async c=>{
     channels:"SELECT channel,metric,sum(count) n FROM engine_channels WHERE day>=date('now','-29 days') GROUP BY channel,metric",
     leads:"SELECT COUNT(*) subscribers FROM weekly_readers WHERE consent='weekly-v2' AND confirmed IS NOT NULL AND suppressed IS NULL",
     delivery:'SELECT campaign,state,count(*) n FROM weekly_deliveries GROUP BY campaign,state LIMIT 30',
-    inventory:'SELECT count(*) guides FROM growth_guides',
+    inventory:'SELECT count(*) guides FROM seo_guides',
     history:'SELECT path,version,created FROM engine_versions ORDER BY created DESC LIMIT 50',
     competition:"SELECT domain,opportunity,score FROM growth_backlog WHERE status='open' ORDER BY score DESC LIMIT 15"
   }
@@ -88,12 +91,18 @@ engineApi.get('/draft/:id',async c=>{
   if(!draft)return fail(404,'Draft unavailable')
   return c.json(JSON.parse(draft.payload))
 })
+engineApi.get('/seo/:id',async c=>{
+  const row=await one<{id:string;payload:string}>(c.env,'SELECT id,payload FROM seo_editions WHERE id=?',c.req.param('id'))
+  if(!row)return fail(404,'Edition unavailable')
+  return c.json({id:row.id,packet:JSON.parse(row.payload)})
+})
 engineApi.get('/calendar/:id',async c=>{
   const slot=await one<{payload:string;fingerprint:string}>(c.env,'SELECT payload,fingerprint FROM growth_calendar WHERE id=?',c.req.param('id'))
   if(!slot)return fail(404,'Slot unavailable')
   return c.json({packet:JSON.parse(slot.payload),fingerprint:slot.fingerprint})
 })
 const command=z.discriminatedUnion('action',[
+  z.object({action:z.literal('seo'),id:z.string().regex(/^[a-f0-9]{64}$/),decision:z.enum(['publish','reject','withdraw'])}).strict(),
   z.object({action:z.literal('calendar'),id:z.string().min(1).max(80),fingerprint:z.string().regex(/^[a-f0-9]{64}$/),approve:z.boolean()}).strict(),
   z.object({action:z.literal('configure'),mode:z.number().int().min(0).max(3),paused:z.boolean(),exploration:z.number().int().min(0).max(50)}).strict(),
   z.object({action:z.literal('bootstrap')}).strict(),
@@ -104,6 +113,7 @@ const command=z.discriminatedUnion('action',[
 engineApi.post('/control',async c=>{
   const v=await body(c,command)
   const env=c.env,time=now()
+  if(v.action==='seo')return c.json(await decideSEO(env,v.id,v.decision,time))
   if(v.action==='calendar')return c.json(await decideSlot(env,v.id,v.fingerprint,v.approve,time))
   if(v.action==='bootstrap')return c.json({result:await tick(env,time,false,true)})
   const operations=[]

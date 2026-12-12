@@ -23,13 +23,13 @@ export async function publicPage(request:Request,url:URL,env:Env,growth?:GrowthP
   const analytics=!scanner && !launchEmail && env.APP_MODE==='production' && url.origin===canonicalOrigin
   const appStoreAvailable=env.APP_STORE_AVAILABLE==='true'
   const canonical=canonicalOrigin+path
-  const article=page?.article
+  const article=growth?.staticPost&&page?.article?{...page.article,updated:growth.revision!.updated}:page?.article
   const collectionImage=path==='/' || path==='/features' || path==='/about' || path==='/privacy'
   const photo=growth?.guide?.image
-  const image=photo ? canonicalOrigin+'/reference/images/'+photo.digest+'.png' : path==='/' || growth ? canonicalOrigin+'/launch-media/iphone-ipad.jpg' :
+  const image=photo ? canonicalOrigin+'/reference/images/'+photo.digest+'.png' : path==='/' || (growth&&!growth.staticPost) ? canonicalOrigin+'/launch-media/iphone-ipad.jpg' :
     page?.image ? canonicalOrigin+page.image.path : collectionImage ? url.origin+'/collection-hero.jpg' : canonicalOrigin+'/roman-bronze.jpg'
   const schema:Record<string,unknown>[]=article ? [{
-    '@type':'BlogPosting',headline:page.title,description,url:canonical,mainEntityOfPage:canonical,
+    '@type':'BlogPosting',headline:growth?.revision?.title??page!.title,description,url:canonical,mainEntityOfPage:canonical,
     datePublished:article.published,dateModified:article.updated ?? article.published,
     image:[image],inLanguage:'en',articleSection:article.topic,
     author:{'@type':'Organization',name:brand,url:canonicalOrigin+'/about'},
@@ -45,18 +45,19 @@ export async function publicPage(request:Request,url:URL,env:Env,growth?:GrowthP
   })
   if(growth?.comparison) schema[0]={
     '@type':'BlogPosting',headline:growth.title,description,url:canonical,inLanguage:'en',mainEntityOfPage:canonical,
-    datePublished:growth.reviewed,dateModified:growth.reviewed,author:{'@type':'Organization',name:brand,url:canonicalOrigin+'/about'},
+    datePublished:growth.reviewed,dateModified:growth.revision?.updated??growth.reviewed,author:{'@type':'Organization',name:brand,url:canonicalOrigin+'/about'},
     publisher:{'@type':'Organization',name:brand,url:canonicalOrigin+'/'},
     citation:[...new Set(growth.comparison.guides.flatMap(g=>g.sources.map(s=>s.url)))]
   }
-  else if(growth&&!growth.posts) schema[0]={
+  else if(growth&&!growth.posts&&!growth.staticPost) schema[0]={
     '@type':growth.guide?'Article':path==='/reference'?'CollectionPage':'WebPage',
     name:growth.title,description,url:canonical,inLanguage:growth.language,
     ...(growth.guide?{headline:growth.title,dateModified:growth.reviewed,mainEntityOfPage:canonical,
       author:{'@type':'Organization',name:brand,url:canonicalOrigin+'/about'},
       citation:growth.guide.sources.map(s=>s.url),...(photo?{image:[image]}:{})}:{})
   }
-  const crumbs=growth?.crumbs ?? pageBreadcrumbs(path,page)
+  if(growth?.revision)schema[0].dateModified=growth.revision.updated
+  const crumbs=growth?.staticPost?pageBreadcrumbs(path,page):growth?.crumbs ?? pageBreadcrumbs(path,page)
   if (crumbs.length) schema.push({
     '@type':'BreadcrumbList',
     itemListElement:crumbs.map(({href,label},index)=>({'@type':'ListItem',position:index+1,name:label,item:canonicalOrigin+href}))

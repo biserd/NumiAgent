@@ -21,7 +21,12 @@ export async function reserve(env:Env,provider:string,id:string,units:number,uni
   if(!cap||!Number.isSafeInteger(units)||units<1)return false
   const day=dayKey(time)
   const windows=[day,monday(time),day.slice(0,8)+'01']
-  const clause=windows.map(()=>`(SELECT coalesce(sum(max(units,coalesce(actual,0))),0) FROM engine_spend WHERE provider=? AND day>=?)+?<=?`).join(' AND ')
+  // Only confirmed, settled DataForSEO charges can release daily/weekly headroom.
+  // The calendar month always counts the entire reservation, including unknown charges.
+  const clause=windows.map((_,i)=>{
+    const usage=provider==='dataforseo'&&i<2?"CASE WHEN state='done' AND actual BETWEEN 0 AND units THEN actual ELSE max(units,coalesce(actual,0)) END":'max(units,coalesce(actual,0))'
+    return `(SELECT coalesce(sum(${usage}),0) FROM engine_spend WHERE provider=? AND day>=?)+?<=?`
+  }).join(' AND ')
   const check=await run(env,`INSERT OR IGNORE INTO engine_spend SELECT ?,?,?,?,?,?,?
     WHERE EXISTS(SELECT 1 FROM engine_control WHERE paused=0) AND ${clause}
     AND NOT EXISTS(SELECT 1 FROM engine_spend WHERE provider=? AND state='overrun' AND day>=?)`,
@@ -127,7 +132,7 @@ async function apple(env:Env,time:number){
 }
 // Never store provider bodies, request headers or account information in job reports.
 export class KeywordFailure extends Error {}
-function keywordAuth(value:string){
+export function keywordAuth(value:string){
   const text=value.trim().replace(/^Basic\s+/i,'').trim()
   const encoded=text.includes(':')?btoa(text):text.replace(/\s/g,'')
   try{
@@ -138,7 +143,7 @@ function keywordAuth(value:string){
 function statusCode(code:unknown){
   return typeof code==='number'&&Number.isInteger(code)?code:'unknown'
 }
-async function pricing(auth:string,http:typeof fetch){
+export async function pricing(auth:string,http:typeof fetch,product:'search_volume'|'keywords_for_keywords'='search_volume',ceiling=.25){
   // The provider's free account endpoint returns the authenticated per-request rate.
   // Read only the rate in memory. Do not persist identity, balance or other fields.
   const response=await http('https://api.dataforseo.com/v3/appendix/user_data',{
@@ -146,15 +151,15 @@ async function pricing(auth:string,http:typeof fetch){
   }).catch(()=>null)
   if(!response?.ok)throw new KeywordFailure('Rate check HTTP '+statusCode(response?.status)+'. No search purchased.')
   const data=await response.json<{status_code:number;tasks?:{status_code:number;result?:{price?:{
-    keywords_data?:{google_ads?:{search_volume?:{live?:{priority_normal?:{cost_type:string;cost:number}[]}}}}
+    keywords_data?:{google_ads?:Record<string,{live?:{priority_normal?:{cost_type:string;cost:number}[]}}>}
   }}[]}[]}>().catch(()=>null)
   const task=data?.tasks?.[0]
-  const rates=task?.result?.[0]?.price?.keywords_data?.google_ads?.search_volume?.live?.priority_normal
+  const rates=task?.result?.[0]?.price?.keywords_data?.google_ads?.[product]?.live?.priority_normal
   if(data?.status_code!==20000||task?.status_code!==20000||!Array.isArray(rates)||rates.length!==1||
-    rates[0]?.cost_type!=='per_request'||!Number.isFinite(rates[0].cost)||rates[0].cost<0||rates[0].cost>1)
+    rates[0]?.cost_type!=='per_request'||!Number.isFinite(rates[0].cost)||rates[0].cost<0||rates[0].cost>ceiling)
     throw new KeywordFailure('Unverified rate or rate above reservation. Provider code '+statusCode(task?.status_code??data?.status_code)+'. No search purchased.')
 }
-// One batched Google Ads Live task per language per UTC week. Reserve $1 for each
+// One batched Google Ads Live task per language per UTC week. Reserve $0.25 for each
 // before dispatch. Current list price is $0.09 per task. Keep the reservation even
 // on a timeout. Fail closed on unexpected prices and never retry a billed request.
 export async function keywordRefresh(env:Env,time:number,http:typeof fetch=fetch){
@@ -162,7 +167,7 @@ export async function keywordRefresh(env:Env,time:number,http:typeof fetch=fetch
   const topics=await all<{topic:string;cluster:string}>(env,`SELECT topic,cluster FROM engine_ideas
     WHERE refreshed>=? ORDER BY score DESC LIMIT 200`,dayKey(time-7*86400))
   let count=0,calls=0,auth=''
-  if(!limits(env).dataforseo?.every(v=>v>=1000000))return 'No paid search budget'
+  if(!limits(env).dataforseo?.every(v=>v>=250000))return 'No paid search budget'
   for(const language of ['en','es']){
     const keywords=topics.filter(t=>(t.cluster==='Spanish')===(language==='es')).map(t=>normal(t.topic))
       .filter(q=>safeQuery(q)&&q.length<=80&&q.split(' ').length<=10)
@@ -173,7 +178,7 @@ export async function keywordRefresh(env:Env,time:number,http:typeof fetch=fetch
       auth=keywordAuth(env.GROWTH_DATAFORSEO_BASIC)
       await pricing(auth,http)
     }
-    if(!await reserve(env,'dataforseo',id,1000000,'USD micros',time))continue
+    if(!await reserve(env,'dataforseo',id,250000,'USD micros',time))continue
     let actual:number|null=null
     try{
       const response=await http('https://api.dataforseo.com/v3/keywords_data/google_ads/search_volume/live',{
@@ -183,7 +188,7 @@ export async function keywordRefresh(env:Env,time:number,http:typeof fetch=fetch
       if(!response.ok)throw new KeywordFailure(language+' request HTTP '+statusCode(response.status)+'. Check the reservation before any retry.')
       const data=await response.json<{cost?:number;status_code?:number;tasks?:{status_code?:number}[]}>()
       if(typeof data.cost==='number'&&Number.isFinite(data.cost)&&data.cost>=0)actual=Math.ceil(data.cost*1e6)
-      if(actual===null||actual>1000000)throw new KeywordFailure(language+' billed amount missing or over limit. Review the reservation.')
+      if(actual===null||actual>250000)throw new KeywordFailure(language+' billed amount missing or over limit. Review the reservation.')
       if(data.status_code!==20000||data.tasks?.[0]?.status_code!==20000)
         throw new KeywordFailure(language+' provider code '+statusCode(data.tasks?.[0]?.status_code??data.status_code)+'. Check the reservation.')
       const task=z.object({status_code:z.literal(20000),tasks:z.array(z.object({status_code:z.literal(20000),

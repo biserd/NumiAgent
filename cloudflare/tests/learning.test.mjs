@@ -11,7 +11,7 @@ registerHooks({resolve(specifier,context,next){
 }})
 function memory(){
   const db=new DatabaseSync(':memory:')
-  for(const name of ['0017_growth','0018_growth_engine','0019_publishing'])db.exec(readFileSync('migrations/'+name+'.sql','utf8'))
+  for(const name of ['0017_growth','0018_growth_engine','0019_publishing','0020_seo'])db.exec(readFileSync('migrations/'+name+'.sql','utf8'))
   const prepare=(sql,params=[])=>{
     const s=db.prepare(sql)
     return {bind:(...args)=>prepare(sql,args),run:()=>({meta:s.run(...params)}),first:()=>s.get(...params)??null,all:()=>({results:s.all(...params)})}
@@ -224,7 +224,74 @@ test('Rate drift stops purchases. Catch-up never resubmits an uncertain English 
   await keywordRefresh(env,baseTime,send)
   assert.deepEqual(languages,['en','es'])
   assert.equal(await pendingVolumes(env,baseTime),false)
-  assert.equal(db.prepare('SELECT sum(units) n FROM engine_spend').get().n,2e6)
+  assert.equal(db.prepare('SELECT sum(units) n FROM engine_spend').get().n,500000)
+})
+test('Related searches create grounded drafts, consolidate mint and value queries, and respect every provider reservation',async()=>{
+  const {expandKeywords}=await import('../src/worker/keywordExpansion.ts')
+  const {candidate}=await import('../src/worker/coinResearch.ts')
+  const {draftSEO,decideSEO}=await import('../src/worker/seoEditions.ts')
+  const {db,env}=seeded()
+  const stubKeywords=['1983 quarter','1983 quarter value','1983 d quarter','1977 quarter','1975 quarter','1967 dime','2028 penny','email me my coins','1963 half dollar','1911 nickel','1800 penny','1985 lincoln quarter']
+  for(const bad of stubKeywords.slice(6))assert.equal(candidate(bad),undefined)
+  let paid=0
+  const request=async (url,init)=>{
+    if(init.method==='GET'){
+      const live={priority_normal:[{cost_type:'per_request',cost:.09}]}
+      const price={keywords_data:{google_ads:{keywords_for_keywords:{live}}}}
+      return Response.json({status_code:20000,tasks:[{status_code:20000,result:[{price}]}]})
+    }
+    assert.ok(url.endsWith('keywords_for_keywords/live'))
+    assert.ok(JSON.parse(init.body)[0].keywords.length<=20)
+    paid++
+    return Response.json({cost:.09,status_code:20000,tasks:[{status_code:20000,result:stubKeywords.map(keyword=>({keyword,search_volume:100}))}]})
+  }
+  Object.assign(env,{GROWTH_DATAFORSEO_BASIC:btoa('example:fixture'),GROWTH_LIMITS:JSON.stringify({dataforseo:[2e6,2e6,1e7]})})
+  await expandKeywords(env,baseTime,request)
+  assert.equal(paid,0)
+  env.APP_MODE='production'
+  for(let i=0;i<2;i++){await expandKeywords(env,baseTime,request);await draftSEO(env,baseTime)}
+  assert.equal(paid,1)
+  assert.equal(db.prepare('SELECT count(*) n FROM seo_terms WHERE intent=?').get('covered').n,1)
+  assert.equal(db.prepare('SELECT count(*) n FROM seo_editions').get().n,2)
+  const path='/reference/us-coins/1983-quarter'
+  const {id}=db.prepare('SELECT id FROM seo_editions WHERE path=?').get(path)
+  const visible=()=>db.prepare('SELECT record FROM seo_guides WHERE path=?').get(path)
+  assert.equal(visible(),undefined)
+  assert.throws(()=>db.prepare("UPDATE seo_editions SET payload='{}'").run())
+  db.exec('UPDATE engine_control SET paused=1')
+  await assert.rejects(decideSEO(env,id,'publish',baseTime))
+  db.exec('UPDATE engine_control SET paused=0')
+  await decideSEO(env,id,'publish',baseTime)
+  assert.equal(JSON.parse(visible().record).sources.length,2)
+  await assert.rejects(decideSEO(env,id,'publish',baseTime))
+  await decideSEO(env,id,'withdraw',baseTime+1)
+  assert.equal(visible(),undefined)
+  db.prepare("INSERT INTO engine_spend VALUES('balance','dataforseo','2026-12-01',9750000,NULL,'USD micros','reserved')").run()
+  await expandKeywords(env,baseTime+day*7,request)
+  assert.equal(paid,1)
+})
+test('A weak page receives a concrete revision. Limited data and stale evidence cannot publish. Withdrawal restores the original.',async()=>{
+  const {draftSEO,decideSEO,currentRevision}=await import('../src/worker/seoEditions.ts')
+  const {revisit}=await import('../src/worker/revisits.ts')
+  const {env,db}=seeded()
+  const path='/reference/us-coins/1977-quarter'
+  db.prepare("INSERT INTO growth_views VALUES('2026-12-04',?,70,0,0)").run(path)
+  await revisit(env,baseTime);await draftSEO(env,baseTime)
+  const rows=db.prepare('SELECT * FROM seo_editions').all()
+  assert.equal(rows.length,1)
+  const {id,payload}=rows[0],data=JSON.parse(payload)
+  assert.notEqual(data.before.description,data.revision.description)
+  assert.match(data.revision.action,/Identify/)
+  assert.equal(await currentRevision(env,path),undefined)
+  db.prepare("UPDATE growth_revisits SET status='monitor' WHERE path=?").run(path)
+  await assert.rejects(decideSEO(env,id,'publish',baseTime))
+  db.prepare("UPDATE growth_revisits SET status='review' WHERE path=?").run(path)
+  await decideSEO(env,id,'publish',baseTime)
+  assert.equal((await currentRevision(env,path)).copy.title,data.revision.title)
+  await revisit(env,baseTime+day*7)
+  assert.ok(db.prepare('SELECT 1 FROM growth_revisits WHERE edition=? AND milestone=7').get(id))
+  await decideSEO(env,id,'withdraw',baseTime+8*day)
+  assert.equal(await currentRevision(env,path),undefined)
 })
 test('Resend sends once per confirmed new subscriber and campaign, filters other team IDs and verifies signed suppressions',async()=>{
   const {sendDue}=await import('../src/worker/weekly.ts')

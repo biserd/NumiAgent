@@ -31,6 +31,7 @@ test('Private center, review queue and account-free collector tools',async({page
   await page.getByLabel('Open workspace section').selectOption('Calendar')
   await expect(page.getByText(/9 of 9 prepared/)).toBeVisible()
   await page.getByRole('button',{name:/· article.*draft/i}).click()
+  await expect(page.getByRole('heading',{name:'1983 Washington quarter research fixture'})).toBeVisible()
   await expect(page.getByRole('button',{name:/Approve article/})).toBeDisabled()
   await page.getByText('I checked this copy, its claims and sources.').click()
   await expect(page.getByRole('button',{name:/Approve article/})).toBeEnabled()

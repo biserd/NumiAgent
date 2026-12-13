@@ -47,11 +47,12 @@ async function video(row:Row){
       <div v-if="row.id===selected" class="proof">
         <p v-if="error" role="alert">{{error}}</p>
         <template v-if="packet">
-          <h2>{{packet.title}}</h2>
+          <h2>{{packet.article?.research?.title ?? packet.title}}</h2>
           <template v-if="packet.article">
+            <p>{{packet.article.research?.summary ?? packet.article.description}}</p>
             <GuideStudy v-if="packet.article.research" :guide="packet.article.research" preview references/>
             <p v-else>Research brief only. Approval opens when the full article, citations, internal links and photograph pass the checks.</p>
-            <p>{{packet.article.description}}</p><h3>{{packet.article.question}}</h3><p>{{packet.article.method}}</p>
+            <h3>{{packet.article.question}}</h3><p>{{packet.article.method}}</p>
             <div v-for="s in packet.article.sections" :key="s.label">
               <h3>{{s.label}}</h3><div class="pair"><div v-for="(text,i) in [s.left,s.right]" :key="i"><b>{{packet.sources[i].keyword}}</b><p>{{text}}</p></div></div>
             </div>

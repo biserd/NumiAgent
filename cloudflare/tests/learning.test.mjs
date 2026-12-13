@@ -136,7 +136,11 @@ test('Calendar has nine distinct slots. Approval is edition-specific, timed, rev
   await releaseCalendar(env,a.due-1)
   assert.deepEqual(await published(env),[])
   await releaseCalendar(env,a.due)
-  assert.equal((await published(env,a.path))[0].path,a.path)
+  const [live]=await published(env,a.path)
+  const reviewed=JSON.parse(a.payload).article.research
+  assert.equal(live.path,a.path)
+  assert.equal(live.title,reviewed.title)
+  assert.equal(live.description,reviewed.summary)
   const source=JSON.parse(b.payload).sources[0]
   db.prepare('UPDATE growth_guides SET edition=? WHERE path=?').run('b'.repeat(64),source.path)
   await releaseCalendar(env,b.due)

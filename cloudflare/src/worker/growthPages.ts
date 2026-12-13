@@ -75,7 +75,7 @@ async function page(env:Env,path:string):Promise<GrowthPage|undefined> {
   const links=await all<Link>(env,`SELECT path,title FROM seo_guides WHERE path<>?
     ORDER BY category=? DESC,json_extract(record,'$.denomination')=? DESC,
     (SELECT weight FROM engine_link_scores s,engine_control c WHERE s.path=seo_guides.path AND c.mode=3 AND c.paused=0) DESC,title LIMIT 4`,path,g.category,g.denomination)
-  const inbound=await all<Link>(env,`SELECT DISTINCT rel.path,COALESCE(g.title,json_extract(a.payload,'$.article.title'),json_extract(e.payload,'$.revision.title')) title
+  const inbound=await all<Link>(env,`SELECT DISTINCT rel.path,COALESCE(g.title,json_extract(a.payload,'$.article.research.title'),json_extract(a.payload,'$.article.title'),json_extract(e.payload,'$.revision.title')) title
     FROM research_links rel JOIN json_each(rel.study,'$.links') l
     LEFT JOIN seo_guides g ON g.path=rel.path
     LEFT JOIN growth_calendar a ON a.path=rel.path AND a.kind='article' AND a.state='published'

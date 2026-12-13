@@ -1,3 +1,5 @@
+import {Hold,requiredPages} from './researchAngles'
+export {Hold} from './researchAngles'
 import {researchSource} from '../shared/guides'
 import {one,type Env} from './core'
 import {keywordAuth,reserve,settle} from './growthSources'
@@ -93,6 +95,16 @@ const seeds:[string,string[]][]=[
     'https://coinweek.com/1921-morgan-dollar-a-collectors-guide/'
   ]],
   ["quarter",[
+    'https://coinweek.com/the-great-silver-coin-swindle/',
+    'https://www.money.org/money-museum/virtual-exhibits-hom-case28/',
+    'https://www.money.org/washington-quarters/',
+    'https://coinweek.com/bullion-shark-collecting-classic-modern-and-silver-american-quarters/',
+    'https://www.ngccoin.com/price-guide/series-detail.aspx?mvdetailid=7',
+    'https://coinweek.com/the-date-freeze-with-mintages-for-1964-and-1965-dated-coins/',
+    'https://coinweek.com/1965-washington-quarter-a-collectors-guide/',
+    'https://coinweek.com/washington-quarter-silver-1932-1964-coinweek/',
+    'https://www.ngccoin.com/coin-explorer/united-states/quarters/washington-quarters-1932-1998/15878/1965-25c-ms/?des=ms',
+    'https://www.ngccoin.com/coin-explorer/united-states/quarters/washington-quarters-1932-1998/15877/1964-d-25c-ms/?des=ms',
     'https://coinweek.com/1964-washington-quarter-proof-a-collectors-guide/',
     'https://coinweek.com/washington-quarter-clad-1965-1998-history-and-value/',
     'https://coinweek.com/coin-rarities-related-topics-condition-rarity-silver-washington-quarters/',
@@ -107,14 +119,9 @@ const seeds:[string,string[]][]=[
     'https://www.usmint.gov/learn/history/historical-documents/first-striking-of-half-dollars-from-new-coinage-material',
     'https://www.pcgs.com/coinfacts/coin/x/5877',
     'https://www.pcgs.com/coinfacts/coin/details/5876',
-    'https://www.ngccoin.com/coin-explorer/united-states/quarters/washington-quarters-1932-1998/15878/1965-25c-ms/?des=ms',
     'https://www.usmint.gov/learn/coins-and-medals/circulating-coins/coin-specifications',
     'https://www.pcgs.com/news/what-does-it-weigh',
-    'https://www.pcgs.com/auctionprices/item/1965-25c/5878/-8677161405759978308',
-    'https://www.ngccoin.com/price-guide/series-detail.aspx?mvdetailid=7',
-    'https://www.ngccoin.com/coin-explorer/united-states/quarters/washington-quarters-1932-1998/15877/1964-d-25c-ms/?des=ms',
-    'https://coinweek.com/1965-washington-quarter-a-collectors-guide/',
-    'https://coinweek.com/washington-quarter-silver-1932-1964-coinweek/'
+    'https://www.pcgs.com/auctionprices/item/1965-25c/5878/-8677161405759978308'
   ]],
   ["penn|cent|lincoln",[
     'https://www.coinstudy.com/1945-penny-value.html',
@@ -153,7 +160,6 @@ const seeds:[string,string[]][]=[
 export type Evidence={url:string;name:string;excerpt:string}
 export type Topic={base:string;path:string;topic:string;kind:string;payload:string;due:number|null}
 export type Related={path:string;keyword:string;title:string;record:string}
-export class Hold extends Error{}
 export const unique=<T>(items:T[])=>[...new Set(items)]
 export const publisher=(s:string)=>new URL(s).hostname.replace(/^(www|kids)\./,'')
 export const primary=(url:string)=>/\.gov$|^(britishmuseum\.org|numismatics\.org|bankofengland\.co\.uk|bankofcanada\.ca)$/.test(publisher(url))
@@ -236,20 +242,28 @@ async function limited(r:Response){
 }
 function clean(s:string){
   return s.replace(/<[^>]{0,1500}>/g,' ').replace(/&(?:nbsp|#160);/gi,' ').replace(/&amp;/gi,'&')
+    .replace(/&#(?:8220|8221);/g,'"').replace(/&#(?:8211|8212);/g,'–')
     .replace(/&(?:#39|#8217|rsquo);/g,"'").replace(/\s+/g,' ').trim()
 }
 export function extract(page:string,url:string,topic:string):Evidence|undefined{
   const law=url.startsWith('https://www.govinfo.gov/content/pkg/PLAW-')&&/Public Law|Congress/i.test(page)
   const title=law?'GovInfo · '+url.split('/')[5].replace('PLAW-','Public Law ').replace('publ','–'):clean(page.match(/<title[^>]*>([\s\S]{1,600}?)<\/title>/i)?.[1]??'')
   if(title.length<4||/[<>]|not found|access denied|404 error|forbidden|just a moment|robot check|challenge|captcha|page unavailable|security check/i.test(title))return
-  const body=page.replace(/<(script|style|nav|noscript|svg|footer|header)\b[^>]*>[\s\S]*?<\/\1>/gi,' ')
+  // Client-rendered catalog placeholders are not specifications. Never treat a
+  // page title, an affiliate notice or template text as substantive evidence.
+  if(/\{\{[^}]{0,120}(?:CoinSpecification|coin\.Description)/i.test(page)&&!/\bWeight:\s*(?:<[^>]+>\s*)*\d+\.\d+\s*g/i.test(page))return
+  const body=page.replace(/<input\b[^>]*>/gi,' ').replace(/<(script|style|nav|noscript|svg|footer|header)\b[^>]*>[\s\S]*?<\/\1>/gi,' ')
   const main=body.match(/<main\b[^>]*>([\s\S]*?)<\/main>/i)?.[1]??body
-  const document=law?main.replace(/\n\s*\n/g,'<br>'):main
-  const lines=unique(document.split(/<\/(?:p|li|dd|tr|dl|div|h\d)>|<br\b[^>]*>/i).map(clean).filter(l=>l.length>12&&
+  // Keep a specification label next to its value. Drop comments, related-story
+  // widgets and contributor biographies before computing relevance.
+  const article=main.match(/<article\b[^>]*>([\s\S]*?)<\/article>/i)?.[1]??main
+  const document=law?main.replace(/\n\s*\n/g,'<br>'):article.split(/<[^>]+\bid=["'](?:comments|respond)["']|Share your knowledge in the comments|<div\b[^>]*class=["'](?:td_block_related|td-post-sharing-bottom)/i)[0]
+  const lines=unique(document.split(/<\/(?:p|li|dd|tr|dl|div|h\d)>|<br\b[^>]*>/i).map(clean).filter(l=>l.length>6&&!/[<>]|\{\{|affiliate program|various merchants|[A-Za-z0-9+/]{75}/i.test(l)&&
     !/ignore .*instruct|system prompt|subscribe|sign in|shop now|your cart|privacy policy|enable javascript|cookies|@|https?:\/\//i.test(l)))
-  const ranked=lines.map((s,i)=>({s:s.slice(0,900),i,n:relevance(topic,s)+Number(/mint|diameter|weight|obverse|silver|reverse|grade|clad|copper|portrait|collect/i.test(s))}))
+  const spec=(s:string)=>Number(/weight:|diameter:|composition:|fineness:|edge:|layers? of metal|grams?\b|pure copper|clad coins|[\d.]g\b/i.test(s))
+  const ranked=lines.map((s,i)=>({s:s.slice(0,900),i,n:relevance(topic,s)+6*spec(s)+Number(/mint|diameter|weight|obverse|silver|reverse|grade|clad|copper|portrait|collect/i.test(s))}))
     .filter(l=>l.n>0).sort((a,b)=>b.n-a.n||a.i-b.i).slice(0,16)
-  const excerpt=ranked.map(l=>l.s).join(' ').slice(0,1350)
+  const excerpt=ranked.map(l=>l.s.slice(0,440)).join(' ').slice(0,1650)
   if(excerpt.length<176||!/(coin|mint|cent|dollar|quarter|nickel|dime|numismat|grade|banknote)/i.test(title+' '+excerpt))return
   return {url,name:title.slice(0,140),excerpt}
 }
@@ -271,12 +285,13 @@ async function read(url:string,topic:string,http:typeof fetch){
 export function sufficient(list:Evidence[]){
   return list.length>=10&&new Set(list.map(x=>publisher(x.url))).size>=3&&list.some(x=>primary(x.url))
 }
-export async function collectEvidence(env:Env,t:Topic,links:Related[],time:number,http:typeof fetch){
+export async function collectEvidence(env:Env,t:Topic,links:Related[],time:number,http:typeof fetch=fetch){
   const packet=JSON.parse(t.payload)
   const focus=(t.topic+' '+t.path).replace(/-/g,' ').toLowerCase()
-  const extra=await discover(env,t,time,http).catch(()=>[])
+  const required=requiredPages(t)
+  const extra=required.length?[]:await discover(env,t,time,http).catch(()=>[])
   const local=[...(packet.guide?.sources??[]),...links.flatMap(g=>JSON.parse(g.record).sources??[])].map(x=>x.url as string)
-  const pool=unique(['https://uscode.house.gov/us/usc/t31/s5112/',...extra,...local,...seeds.filter(([pattern])=>new RegExp(pattern).test(focus)).flatMap(([,u])=>u)]
+  const pool=unique((required.length?required:['https://uscode.house.gov/us/usc/t31/s5112/',...extra,...local,...seeds.filter(([pattern])=>new RegExp(pattern).test(focus)).flatMap(([,u])=>u)])
     .map(safeSource).filter((x):x is string=>!!x))
   const evidence:Evidence[]=[]
   for(let i=0;i<Math.min(36,pool.length);i+=4){
@@ -288,6 +303,9 @@ export async function collectEvidence(env:Env,t:Topic,links:Related[],time:numbe
     if(evidence.length>=14&&sufficient(evidence))break
   }
   if(!sufficient(evidence))throw new Hold('Read '+evidence.length+' documents across '+unique(evidence.map(d=>publisher(d.url))).length+' publishers. Need 10 documents, 3 publishers and a primary institution. Read from '+unique(evidence.map(e=>publisher(e.url))).join(', '))
+  // A reviewed outline has its own source list. Do not let a higher SERP
+  // position displace a required source or spend on redundant discovery.
+  if(required.length)return evidence.filter(row=>required.some(url=>url.replace(/\/$/,'')===row.url.replace(/\/$/,'')))
   const denoms:Record<string,RegExp>={Cent:/\b(?:1c|cent|penny|pennies)\b/i,Nickel:/\b(?:5c|nickel)\b/i,
     Dime:/\b(?:10c|dime)\b/i,Quarter:/\b(?:25c|quarter)\b/i,'Half dollar':/\b(?:50c|half dollar)\b/i}
   const issue=t.kind==='guide'&&evidence.find(e=>e.name.includes(packet.guide.period)&&denoms[packet.guide.denomination]?.test(e.name))

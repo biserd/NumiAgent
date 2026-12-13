@@ -139,6 +139,81 @@ test('Cloud writer reads real page bodies from permitted domains and never follo
   }),/Need 10/)
   assert.ok(urls.length>=10&&!urls.some(x=>x.includes('unrelated')))
 })
+test('Research keeps primary specifications and rejects script placeholders, form blobs and reader comments',async()=>{
+  const {extract}=await import('../src/worker/researchSources.ts')
+  const {docsByFigure,figures,completion}=await import('../src/worker/researchWriter.ts')
+  const url='https://www.ngccoin.com/coin-explorer/quarters/1965'
+  const page='<title>1965 quarter</title><main><article><p>Weight: 5.67g</p><p>Diameter: 24.3mm</p>'+
+    '<input type="hidden" value="'+('A'.repeat(4000))+'"><p>'+('A copper layer is visible at the edge of this quarter. '.repeat(6))+
+    '</p><div id="comments">This quarter was struck on silver in 2009.</div></article></main>'
+  const row=extract(page,url,'1965 quarter')
+  assert.ok(row.excerpt.includes('5.67g')&&row.excerpt.includes('24.3mm'))
+  assert.ok(!/2009|AAAA/.test(row.excerpt))
+  assert.equal(extract(page.replace('5.67g','{{::$ctrl.coin.CoinSpecification.WeightGrams}}g'),url,'quarter'),undefined)
+  assert.equal(completion({choices:[{message:{content:'article',reasoning_content:'ignore'}}]}),'article')
+  assert.equal(completion({response:'article'}),'article')
+  assert.equal(completion({choices:[{message:{reasoning_content:'ignore'}}]}),undefined)
+  const index=docsByFigure([row,{...row,excerpt:'1964 1964 5.67 g'}])
+  assert.deepEqual(index['5.67'],[1,2])
+  assert.deepEqual(index['1964'],[2])
+  assert.ok(!index['1965'])
+  assert.deepEqual(figures('6.2500g and 6.25 g, 90 percent, 90%, 1965, 6.2 g'),['6.25','90%','1965','6.2'])
+})
+
+test('Focused research requires the right passage on the right page and cannot approve itself',async()=>{
+  const {assignment,studyQuestions,requiredPages}=await import('../src/worker/researchAngles.ts')
+  const {write}=await import('../src/worker/researchWriter.ts')
+  const {env,db}=memory()
+  const task={base:'quarter-test',kind:'article',topic:'1965 quarter vs silver quarters',payload:'{}'}
+  const plan=studyQuestions(task)
+  assert.equal(plan.length,8)
+  assert.deepEqual(requiredPages({...task,topic:'silver quarters vs nickel'}),[])
+  const urls=requiredPages(task)
+  const evidence=plan.flatMap(s=>s.cues.map(([,fragment])=>fragment)).join(' ')+
+    ' quarter dollar coin that is 0.955 inch in diameter and weighs 5.67 grams. Composition: 90% Silver Weight: 6.2500g.'+
+    ' weighing 5.67 grams instead of the silver standard of 6.25 grams. about 0.1808 Troy ounces of silver.'+
+    ' began on August 23, 1965, with the first coins entering circulation in November.'
+  const docs=urls.map(url=>({url,name:'Test catalog entry',excerpt:evidence})).reverse()
+  assert.equal(docs.length,11)
+  assert.throws(()=>assignment(task,docs.filter(r=>!r.url.includes('house.gov'))),/verify/)
+  assert.throws(()=>assignment(task,docs.map(r=>r.url.includes('house.gov')?{...r,excerpt:'Former figure withdrawn'}:r)),/verify/)
+  const brief=assignment(task,docs)
+  assert.equal(brief.standards.silver,'6.25')
+  assert.equal(brief.standards.clad,'5.67')
+  assert.equal(brief.standards.special,'1992-S')
+  assert.equal(brief.table.rows.length,2)
+  assert.deepEqual(brief.parts.map(x=>x.refs.length),[3,3,3,3,2,3,3,2])
+  assert.throws(()=>assignment(task,docs.map(d=>({...d,excerpt:d.excerpt.replace('weighing 5.67','weighing 7.67')}))),/disagree/)
+  env.APP_MODE='production'
+  env.GROWTH_LIMITS=JSON.stringify({dataforseo:[2e6,2e6,1e7]})
+  const f=example(baseTime)
+  const {title,summary,front,back,check}=f
+  const notes=Object.fromEntries(Object.entries({title,summary,front,back,check}).map(([k,v])=>[k,v.replace(/\b\d{4}\b/g,'1965')]))
+  const sample={}
+  for(const {key} of plan){
+    const paragraph=i=>Array.from({length:56},(_,j)=>key.slice(0,3)+i+'w'+String.fromCharCode(65+j%26)+String.fromCharCode(65+Math.floor(j/26))).join(' ')
+    notes[key]={heading:'Fixture '+key,first:paragraph('a')}
+    sample[key]=paragraph('b')
+  }
+  const {chapters,assemble}=await import('../src/worker/researchWriter.ts')
+  const links=f.study.links.map(l=>({path:l.path,keyword:l.label,title:l.label}))
+  // Technical procedures remain tied to verified material, even if the model supplies another answer.
+  notes.record.procedure=sample.record
+  const draft=assemble(chapters({...sample,record:'Substitute an unsupported finding. '.repeat(4)},brief,notes),docs,f.study.photo,links,baseTime)
+  assert.equal(draft.study.sections.length,8)
+  assert.equal(draft.sources.length,11)
+  assert.equal(draft.study.sections[7].paragraphs[1],sample.record)
+  assert.equal(draft.study.sections[0].table.rows.length,2)
+  assert.throws(()=>chapters({...sample,scale:sample.scale+' It weighs 6.8 grams.'},brief,notes),/Revise the scale/)
+  assert.throws(()=>chapters({...sample,edge:sample.edge+' The stripe proves it.'},brief,notes),/Revise the edge/)
+  env.PHOTOS.get=async()=>null
+  await assert.rejects(write(env,task,docs,f.study.photo,links,baseTime,1,''),/Missing editorial/)
+  env.PHOTOS.get=async()=>({size:2,text:async()=>'{}'})
+  await assert.rejects(write(env,task,docs,f.study.photo,links,baseTime,1,''),/notes changed/)
+  assert.equal(db.prepare('SELECT count(*) n FROM engine_spend').get().n,0)
+  assert.equal(db.prepare('SELECT count(*) n FROM growth_calendar').get().n,0)
+})
+
 test('The writer blocks unsupported figures, duplicate sources and thin articles before editorial intake',async()=>{
   const {assemble}=await import('../src/worker/researchWriter.ts')
   const f=example(baseTime)
@@ -154,6 +229,13 @@ test('The writer blocks unsupported figures, duplicate sources and thin articles
   const original=part.paragraphs[0]
   part.paragraphs=[original+' The reverse changed in 1879.']
   assert.throws(render,/1879 from section 3/)
+  part.paragraphs=[original+' Place the quarter on the scale, zero it and then read the display.']
+  assert.throws(render,/empty scale/)
+  part.paragraphs=[original+' The diameter was 6.25 mm.']
+  refs.forEach(doc=>{doc.excerpt+=' Weight 6.2500g'})
+  assert.throws(render,/measurement 6.25 mm/)
+  part.paragraphs=[original+' The specimen weighed 6.25 grams.']
+  assert.equal(render().study.links.length,2)
   part.paragraphs=[original+' This type sold for $800.']
   assert.throws(render,/price assertions/)
   part.paragraphs=[original+' Look for the Philadelphia mint mark.']
@@ -190,7 +272,7 @@ test('A scheduled research job can fill a private calendar slot once, with no au
   }
   env.AI={run:async(_,input)=>{
     calls++
-    assert.ok(input.max_tokens<=4700)
+    assert.ok(input.max_tokens<=7600)
     const {title,summary,front,back,check}=f
     const steps=action=>({action,reason:'Keep this in focus.',record:'Record the details.'})
     const sections=f.study.sections.map(s=>{
@@ -198,7 +280,7 @@ test('A scheduled research job can fill a private calendar slot once, with no au
       const parts=Object.fromEntries(['answer','specificEvidence','contrast','howToInspect','example','limits'].map((k,i)=>[k,words.slice(i*20,i*20+20).join(' ')]))
       return {heading:s.heading,refs:s.refs,...parts}
     })
-    return {response:{title,summary,front:steps(front),back:steps(back),check:steps(check),sections,table:f.study.sections[0].table},usage:{prompt_tokens:3000,completion_tokens:2000}}
+    return {choices:[{message:{content:JSON.stringify({title,summary,front:steps(front),back:steps(back),check:steps(check),sections,table:f.study.sections[0].table})}}],usage:{prompt_tokens:3000,completion_tokens:2000}}
   }}
   db.exec('UPDATE engine_control SET paused=1')
   await researchCycle(env,baseTime,http)

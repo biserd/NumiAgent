@@ -161,6 +161,10 @@ test('The writer blocks unsupported figures, duplicate sources and thin articles
   part.paragraphs=['A short note about the obverse.']
   assert.throws(render,/Previous counts/)
   part.paragraphs=[original]
+  const extra={...part,heading:'Unsupported section',paragraphs:[original+' Issued in 1801.']}
+  body.sections.push(extra)
+  assert.equal(render().study.sections.length,6)
+  body.sections.pop()
   part.refs=[1,2]
   assert.throws(render,/ten different/)
 })

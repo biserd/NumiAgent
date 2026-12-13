@@ -1,4 +1,4 @@
-import {processResearch} from './research'
+import {researchCycle} from './researchWriter'
 import { HTTPException } from 'hono/http-exception'
 import { z } from 'zod'
 import { referenceKinds, searchReferences } from '../shared/references'
@@ -132,7 +132,7 @@ export default {
     if(event.cron==='17 * * * *') ctx.waitUntil(maintenance(env))
     const time=Math.floor(event.scheduledTime/1000)
     if(event.cron==='*/15 * * * *'){
-      ctx.waitUntil(processResearch(env,time))
+      ctx.waitUntil(researchCycle(env,time))
       const scheduled=await env.DB.prepare("SELECT 1 FROM engine_jobs LIMIT 1").first()
       if(!scheduled)ctx.waitUntil(tick(env,time,false,true))
       else if(!await env.DB.prepare("SELECT 1 FROM engine_jobs WHERE kind='seo-coverage' LIMIT 1").first()||await pendingVolumes(env,time))ctx.waitUntil(tick(env,time))

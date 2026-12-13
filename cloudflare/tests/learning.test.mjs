@@ -110,6 +110,149 @@ async function complete(db,env,time){
   }
   await processResearch(env,time)
 }
+test('Research and discovery share the same monthly dollar ceiling including uncertain charges',async()=>{
+  const {env,db}=memory()
+  const {reserve,settle}=await import('../src/worker/growthSources.ts')
+  env.GROWTH_LIMITS=JSON.stringify({dataforseo:[9000000,9000000,99000000],'research-ai':[1e9,1e9,1e9]})
+  const t=Date.UTC(2026,11,13)/1000
+  db.prepare("INSERT INTO engine_spend VALUES('prior','dataforseo','2026-12-01',9970000,2,'USD micros','done')").run()
+  assert.equal(await reserve(env,'research-ai','run',30000,'USD micros',t),true)
+  await settle(env,'run',null,'failed')
+  for(const p of ['dataforseo','research-ai'])assert.equal(await reserve(env,p,'next'+p,1,'USD micros',t),false)
+  assert.equal(await reserve(env,'research-ai','january',30000,'USD micros',t+day*25),true)
+  await settle(env,'january',40000)
+  assert.equal(await reserve(env,'dataforseo','block',1,'USD micros',t+day*25),false)
+})
+
+test('Cloud writer reads real page bodies from permitted domains and never follows an external redirect',async()=>{
+  const {safeSource,extract,collectEvidence}=await import('../src/worker/researchSources.ts')
+  for(const u of ['http://www.usmint.gov/path','https://www.usmint.gov.other.org/coin','https://www.pcgs.com/account/login',
+    'https://someone@coinweek.com/test','https://www.pcgs.com/path?target=elsewhere'])assert.equal(safeSource(u),undefined)
+  assert.equal(extract('<title>Access Denied</title>','https://www.pcgs.com/Grades/','nickel'),undefined)
+  const {env}=memory()
+  const t={base:'a',kind:'article',path:'/comparison',topic:'morgan vs peace',payload:'{}'}
+  const urls=[]
+  await assert.rejects(collectEvidence(env,t,[],baseTime,async(u,o)=>{
+    urls.push(u)
+    assert.equal(o.redirect,'manual')
+    return Response.redirect('https://unrelated.example.net/test')
+  }),/Need 10/)
+  assert.ok(urls.length>=10&&!urls.some(x=>x.includes('unrelated')))
+})
+test('The writer blocks unsupported figures, duplicate sources and thin articles before editorial intake',async()=>{
+  const {assemble}=await import('../src/worker/researchWriter.ts')
+  const f=example(baseTime)
+  const {study,sources,...meta}=f
+  const refs=sources.map(s=>({...s,excerpt:'1983 1943 1944'}))
+  const related=study.links.map(l=>({path:l.path,title:l.label,keyword:l.label}))
+  const body={...meta,sections:study.sections,table:study.sections[0].table}
+  const render=()=>assemble(body,refs,study.photo,related,baseTime)
+  assert.equal(render().study.links.length,2)
+  body.front='Use the portrait to orient the coin.'
+  assert.match(render().front,/full rim/)
+  const part=body.sections[2]
+  const original=part.paragraphs[0]
+  part.paragraphs=[original+' The reverse changed in 1879.']
+  assert.throws(render,/1879 from section 3/)
+  part.paragraphs=[original+' This type sold for $800.']
+  assert.throws(render,/price assertions/)
+  part.paragraphs=['A short note about the obverse.']
+  assert.throws(render,/Previous counts/)
+  part.paragraphs=[original]
+  part.refs=[1,2]
+  assert.throws(render,/ten different/)
+})
+
+test('A scheduled research job can fill a private calendar slot once, with no authority to publish',async()=>{
+  const {planCalendar,published}=await import('../src/worker/publishing.ts')
+  const {researchCycle}=await import('../src/worker/researchWriter.ts')
+  const {db,env}=seeded()
+  await planCalendar(env,baseTime)
+  const active=db.prepare("SELECT * FROM growth_calendar WHERE kind='article' ORDER BY due").all()
+  const slot=active.find(s=>s.subject.includes('anthony'))??active[0]
+  db.prepare("UPDATE growth_calendar SET state='withdrawn' WHERE id<>?").run(slot.id)
+  const f=example(baseTime)
+  const original=env.PHOTOS.get
+  env.PHOTOS.get=async k=>k.includes('library')?{size:500,json:async()=>[{...f.study.photo,match:slot.subject.split(' ')[0]+'|fixture'}]}:original(k)
+  env.APP_MODE='production'
+  env.GROWTH_LIMITS=JSON.stringify({dataforseo:[2e6,2e6,1e7]})
+  let calls=0,reads=0
+  const http=async()=>{
+    const i=++reads
+    const content='<title>Mint reference '+i+'</title><main><p>Reference '+i+' '+'1943 1944 1983 '+('The mint and denomination appear next to the portrait in this catalogue example. '.repeat(4))+'</p></main>'
+    return new Response(content,{headers:{'content-type':'text/html'}})
+  }
+  env.AI={run:async(_,input)=>{
+    calls++
+    assert.ok(input.max_tokens<=4700)
+    const {title,summary,front,back,check}=f
+    const steps=action=>({action,reason:'Keep this in focus.',record:'Record the details.'})
+    const sections=f.study.sections.map(s=>{
+      const words=s.paragraphs[0].split(' ')
+      const parts=Object.fromEntries(['answer','specificEvidence','contrast','howToInspect','example','limits'].map((k,i)=>[k,words.slice(i*20,i*20+20).join(' ')]))
+      return {heading:s.heading,refs:s.refs,...parts}
+    })
+    return {response:{title,summary,front:steps(front),back:steps(back),check:steps(check),sections,table:f.study.sections[0].table},usage:{prompt_tokens:3000,completion_tokens:2000}}
+  }}
+  db.exec('UPDATE engine_control SET paused=1')
+  await researchCycle(env,baseTime,http)
+  assert.equal(reads,0)
+  db.exec('UPDATE engine_control SET paused=0')
+  db.prepare("INSERT INTO engine_spend VALUES('other','research-ai',?,300000,NULL,'USD micros','reserved')").run(dayKey(baseTime))
+  await researchCycle(env,baseTime,http)
+  const blocked=db.prepare("SELECT * FROM engine_jobs WHERE kind='cloud-research'").get()
+  assert.equal(blocked.attempts,0)
+  assert.equal(blocked.lease,Date.parse('2026-12-13T00:00:00Z')/1000)
+  assert.equal(calls,0)
+  await Promise.all([researchCycle(env,blocked.lease,http),researchCycle(env,blocked.lease,http)])
+  const jobs=db.prepare("SELECT detail FROM engine_jobs WHERE kind='cloud-research'").all()
+  assert.equal(calls,1,JSON.stringify(jobs))
+  const after=db.prepare('SELECT * FROM growth_calendar WHERE id=?').get(slot.id)
+  assert.equal(after.state,'draft',JSON.stringify(jobs))
+  assert.equal(after.approved,null)
+  assert.notEqual(after.fingerprint,slot.fingerprint)
+  assert.deepEqual(await published(env),[])
+  await researchCycle(env,blocked.lease+3600,http)
+  assert.equal(calls,1)
+  assert.equal(db.prepare("SELECT count(*) n FROM research_inbox WHERE status='accepted'").get().n,1)
+})
+test('A new date needs an issue-specific page. The site cannot charge twice for discovering it',async()=>{
+  const {collectEvidence}=await import('../src/worker/researchSources.ts')
+  const {env,db}=seeded()
+  const {candidate}=await import('../src/worker/coinResearch.ts')
+  const c=candidate('1983 quarter')
+  const t={topic:'1983 quarter',base:'e'.repeat(64),kind:'guide',path:c.path,payload:JSON.stringify({guide:c.guide})}
+  let request=0,hits=0
+  env.APP_MODE='production'
+  env.GROWTH_DATAFORSEO_BASIC='test:fixture'
+  env.GROWTH_LIMITS=JSON.stringify({dataforseo:[2e6,2e6,1e7]})
+  let cached
+  env.PHOTOS={get:async()=>cached&&{json:async()=>JSON.parse(cached)},put:async(_,body)=>{cached=body}}
+  const http=async(url,opts)=>{
+    if(url.includes('api.dataforseo.com')){
+      if(url.endsWith('user_data')){
+        const price={serp:{live:{advanced:{priority_normal:[{cost_type:'per_request',cost:.002}]}}}}
+        return Response.json({status_code:20000,tasks:[{status_code:20000,result:[{price}]}]})
+      }
+      request++
+      assert.equal(JSON.parse(opts.body)[0].depth,10)
+      return Response.json({cost:.002,status_code:20000,tasks:[{status_code:20000,result:[{items:[
+        {type:'organic',url:'https://www.pcgs.com/coinfacts/coin/fixture'},
+        {type:'organic',url:'https://untrusted.example.org/coinfacts/coin/test'}]}]}]})
+    }
+    assert.ok(!opts.headers.Authorization&&!url.includes('untrusted'))
+    const issue=url.endsWith('fixture')?'1983':'1965'
+    return new Response('<title>'+issue+' quarter</title><main><p>Document '+(++hits)+' '+('A Washington quarter with a copper core and a mint letter beside the date. '.repeat(4))+'</p></main>',{headers:{'content-type':'text/html'}})
+  }
+  for(let i=0;i<2;i++){
+    const result=await collectEvidence(env,t,[],baseTime,http)
+    assert.ok(result.some(s=>s.name==='1983 quarter'))
+  }
+  assert.equal(request,1)
+  assert.equal(db.prepare("SELECT actual FROM engine_spend WHERE provider='dataforseo'").get().actual,2000)
+  env.GROWTH_DATAFORSEO_BASIC=undefined
+  await assert.rejects(collectEvidence(env,t,[],baseTime,http),/issue/)
+})
 function seeded(){
   const {db,env}=memory()
   for(const g of JSON.parse(readFileSync('editorial/guides.json','utf8'))){

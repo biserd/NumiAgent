@@ -14,6 +14,9 @@ export function limits(env:Env) {
     // Limits are integer USD millionths. A deployment can reduce but never increase these ceilings.
     caps.dataforseo=caps.dataforseo.map((v,i)=>Math.min(v,[2000000,2000000,10000000][i]))
   }
+  // The writer may spend only from the existing research allowance.
+  delete caps['research-ai']
+  if(caps.dataforseo)caps['research-ai']=caps.dataforseo.map((v,i)=>Math.min(v,[300000,800000,3000000][i]))
   return caps
 }
 export async function reserve(env:Env,provider:string,id:string,units:number,unit:string,time:number){
@@ -27,10 +30,15 @@ export async function reserve(env:Env,provider:string,id:string,units:number,uni
     const usage=provider==='dataforseo'&&i<2?"CASE WHEN state='done' AND actual BETWEEN 0 AND units THEN actual ELSE max(units,coalesce(actual,0)) END":'max(units,coalesce(actual,0))'
     return `(SELECT coalesce(sum(${usage}),0) FROM engine_spend WHERE provider=? AND day>=?)+?<=?`
   }).join(' AND ')
+  const shared=provider==='research-ai'||provider==='dataforseo'
+  const combined=shared?` AND (SELECT coalesce(sum(max(units,coalesce(actual,0))),0) FROM engine_spend
+    WHERE provider IN ('research-ai','dataforseo') AND day>=?)+?<=?
+    AND NOT EXISTS(SELECT 1 FROM engine_spend WHERE provider IN ('research-ai','dataforseo') AND state='overrun' AND day>=?)`:''
   const check=await run(env,`INSERT OR IGNORE INTO engine_spend SELECT ?,?,?,?,?,?,?
-    WHERE EXISTS(SELECT 1 FROM engine_control WHERE paused=0) AND ${clause}
+    WHERE EXISTS(SELECT 1 FROM engine_control WHERE paused=0) AND ${clause}${combined}
     AND NOT EXISTS(SELECT 1 FROM engine_spend WHERE provider=? AND state='overrun' AND day>=?)`,
-    id,provider,day,units,null,unit,'reserved',...windows.flatMap((w,i)=>[provider,w,units,cap[i]]),provider,windows[2])
+    id,provider,day,units,null,unit,'reserved',...windows.flatMap((w,i)=>[provider,w,units,cap[i]]),
+    ...(shared?[windows[2],units,limits(env).dataforseo[2],windows[2]]:[]),provider,windows[2])
   return !!check.meta.changes
 }
 export async function settle(env:Env,id:string,actual:number|null,state='done'){

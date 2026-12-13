@@ -1,10 +1,12 @@
 import { z } from 'zod'
 
-const source = z.url({protocol:/^https$/}).refine(value=>{
+export const researchSource = z.url({protocol:/^https$/}).refine(value=>{
   const u = new URL(value)
   return !u.username && !u.password && !u.port && u.pathname.length>1 &&
     (['www.usmint.gov','kids.usmint.gov','www.pcgs.com','www.moneyfactory.gov','www.bep.gov',
-     'www.uscurrency.gov','www.britishmuseum.org','numismatics.org','www.bankofengland.co.uk','www.bankofcanada.ca'].includes(u.hostname)
+     'www.uscurrency.gov','www.britishmuseum.org','numismatics.org','www.bankofengland.co.uk','www.bankofcanada.ca','coinweek.com','www.money.org'].includes(u.hostname)
+     ||u.hostname==='uscode.house.gov'&&u.pathname==='/us/usc/t31/s5112/'
+     ||u.hostname==='www.govinfo.gov'&&/^\/content\/pkg\/PLAW-\d+publ\d+\/html\/PLAW-\d+publ\d+\.htm$/.test(u.pathname)
      ||u.hostname==='www.ngccoin.com'&&/^\/(?:price-guide|coin-explorer)\//.test(u.pathname)
      ||u.hostname==='www.coinstudy.com'&&/^\/\d{4}-penny-value\.html$/.test(u.pathname))
 },'Use a reviewed, specific reference URL')
@@ -15,19 +17,19 @@ const prose = (min:number,max=550)=>z.string().trim().min(min).max(max).refine(t
 // Short fields may be reused by the comparison and newsletter templates.
 const plain=(max:number)=>z.string().trim().min(1).max(max).regex(/^[^<>\u0000-\u001F]+$/)
 const triple=z.tuple([plain(95),plain(95),plain(95)])
-const plate=z.object({
+export const researchPlate=z.object({
   format:z.enum(['jpg','png']),width:z.number().int().min(300).max(6000),height:z.number().int().min(200).max(6000),
   digest:z.string().regex(/^[a-f0-9]{64}$/),alt:prose(20,155),caption:plain(260).min(30),
   source:z.url().regex(/^https:\/\/commons\.wikimedia\.org\/wiki\/File:[^?#]+$/),credit:plain(145).min(4),
   license:z.enum(['CC BY-SA 4.0','CC BY-SA 3.0','CC BY 4.0','Public domain (US)','CC0','Attribution'])
 }).strict()
-export type Plate=z.infer<typeof plate>
+export type Plate=z.infer<typeof researchPlate>
 const links=z.array(z.object({
   path:z.string().regex(/^\/reference\/(us-coins|world-coins|ancient-coins|banknotes)\/[a-z0-9-]+$/),
   label:plain(100).min(8),section:z.number().int().positive()
 }).strict()).min(2).max(5)
 const study=z.object({
-  photo:plate.optional(),links:links.optional(),
+  photo:researchPlate.optional(),links:links.optional(),
   checked:z.iso.date(),
   sections:z.array(z.object({
     heading:plain(105),
@@ -41,7 +43,7 @@ const baseGuide = z.object({
   slug:z.string().max(80).regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/),
   title:prose(16,76), keyword:prose(3,80), issuer:prose(2,100), denomination:prose(2,90), period:prose(3,90),
   summary:prose(80,270),front:prose(85),back:prose(85),check:prose(85),
-  sources:z.array(z.object({name:z.string().min(4).max(160),url:source}).strict()).min(2).max(16)
+  sources:z.array(z.object({name:z.string().min(4).max(160),url:researchSource}).strict()).min(2).max(16)
     .refine(a=>new Set(a.map(s=>s.url)).size===a.length),
   study:study.optional(),
   image:z.object({digest:z.string().regex(/^[a-f0-9]{64}$/),alt:prose(10,140),credit:prose(4,160),
@@ -60,7 +62,7 @@ export type Guide=z.infer<typeof guideSchema>
 const norm=(s:string)=>s.toLowerCase().replace(/[^a-z0-9]+/g,' ').trim()
 // Editorial evidence never comes from a search volume, a collector upload or a word count alone.
 export const readingSchema=baseGuide.pick({title:true,summary:true,front:true,back:true,check:true,sources:true,study:true})
-  .extend({study:study.extend({photo:plate,links})}).strict().refine(r=>{
+  .extend({study:study.extend({photo:researchPlate,links})}).strict().refine(r=>{
     const {sections,checked,links}=r.study
     if(sections.length<6||r.sources.length<10||!sections.some(s=>s.table&&s.table.rows.length>=2))return false
     if(new Set(links.map(l=>l.path)).size!==links.length||new Set(links.map(l=>l.section)).size<2||links.some(l=>l.section>sections.length))return false

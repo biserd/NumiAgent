@@ -5,6 +5,7 @@ import {collect,connections,reserve,settle,KeywordFailure} from './growthSources
 import {research} from './growthResearch'
 import {planCalendar,releaseCalendar} from './publishing'
 import {expandKeywords} from './keywordExpansion'
+import {processResearch} from './research'
 import {draftSEO} from './seoEditions'
 import {revisit} from './revisits'
 import {sendDue} from './weekly'
@@ -139,5 +140,6 @@ export async function tick(env:Env,time:number,force=false,bootstrap=false){
         audit(env,'job failure',j.id,{retry})])
     }
   }
+  if(bootstrap)await processResearch(env,time)
   return 'processed'
 }

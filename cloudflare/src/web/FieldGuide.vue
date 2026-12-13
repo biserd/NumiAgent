@@ -59,6 +59,7 @@ onMounted(async()=>{
         <CollectorTools v-else-if="path.startsWith('/tools/')" :page="page" :path="path"/>
         <article v-else-if="article">
           <p class="eyebrow">Reviewed {{page.reviewed}}</p>
+          <GuideStudy v-if="article.research" :guide="article.research" references/>
           <section v-for="part of article.sections" :key="part.label">
             <h2>{{part.label}}</h2>
             <div class="compare">

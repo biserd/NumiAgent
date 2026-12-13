@@ -1,3 +1,4 @@
+import {servePicture} from './research'
 import {currentRevision} from './seoEditions'
 import {published} from './publishing'
 import {sitePages} from '../web/sitePages'
@@ -74,13 +75,25 @@ async function page(env:Env,path:string):Promise<GrowthPage|undefined> {
   const links=await all<Link>(env,`SELECT path,title FROM seo_guides WHERE path<>?
     ORDER BY category=? DESC,json_extract(record,'$.denomination')=? DESC,
     (SELECT weight FROM engine_link_scores s,engine_control c WHERE s.path=seo_guides.path AND c.mode=3 AND c.paused=0) DESC,title LIMIT 4`,path,g.category,g.denomination)
-  return {title:g.title,description:g.summary,language:'en',guide:g,links,reviewed:row.approved_on,
+  const inbound=await all<Link>(env,`SELECT DISTINCT rel.path,COALESCE(g.title,json_extract(a.payload,'$.article.title'),json_extract(e.payload,'$.revision.title')) title
+    FROM research_links rel JOIN json_each(rel.study,'$.links') l
+    LEFT JOIN seo_guides g ON g.path=rel.path
+    LEFT JOIN growth_calendar a ON a.path=rel.path AND a.kind='article' AND a.state='published'
+    LEFT JOIN seo_editions e ON e.path=rel.path AND e.kind='refresh' AND e.state='published'
+    WHERE rel.visible=1 AND rel.path<>? AND json_extract(l.value,'$.path')=? ORDER BY rel.path LIMIT 8`,path,path)
+  const related=inbound.filter(l=>l.title)
+  return {title:g.title,description:g.summary,language:'en',guide:g,links:[...related,...links.filter(l=>!related.some(p=>p.path===l.path))],reviewed:row.approved_on,
     crumbs:[home,reference,{href:path,label:g.keyword}]}
 }
 
 export async function growthRoute(request:Request,url:URL,env:Env,ctx:ExecutionContext,
   render:(data:GrowthPage)=>Promise<Response|undefined>) {
   const path=url.pathname.replace(/\/+$/,'')
+  const plate=/^\/reference\/plates\/([a-f0-9]{64}\.(?:jpg|png))$/.exec(path)
+  if(plate&&['GET','HEAD'].includes(request.method)){
+    const result=await servePicture(env,plate[1])
+    return request.method==='HEAD'?new Response(null,{status:result.status,headers:result.headers}):result
+  }
   const image=/^\/reference\/images\/([a-f0-9]{64})\.png$/.exec(path)?.[1]
   const sitemap=path==='/sitemap.xml'
   const feed=path==='/blog/rss.xml'

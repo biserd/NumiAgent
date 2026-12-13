@@ -2,7 +2,7 @@ import {all,one,run,fail,digest,type Env} from './core'
 import {audit,controls} from './learning'
 import {candidate,guideCoverage} from './coinResearch'
 import {dayKey,daySeconds,monday,normal} from '../shared/learning'
-import {guideSchema,type Guide} from '../shared/guides'
+import {guidePath,guideSchema,type Guide} from '../shared/guides'
 import {blogPosts} from '../web/blogPosts'
 import {published} from './publishing'
 import type {Revision,Comparison} from '../shared/growth'
@@ -147,6 +147,22 @@ export async function draftSEO(env:Env,time:number){
   return added+' new guides, '+updated+' proposed revisions'
 }
 
+// A researched replacement may change the writing, never the source draft’s
+// identity or evidence. No public API accepts custom article text.
+async function matchesSource(env:Env,s:Edition,data:Draft,c:NonNullable<ReturnType<typeof candidate>>,time:number){
+  if(!data.guide?.study)return s.parent==='new'&&JSON.stringify(c.guide)===JSON.stringify(data.guide)
+  const parsed=guideSchema.safeParse(data.guide)
+  if(!parsed.success||!parsed.data.study||parsed.data.study.checked>dayKey(time))return false
+  const base=await one<Edition>(env,`SELECT * FROM seo_editions WHERE id=? AND path=? AND topic=?
+    AND kind='guide' AND state='superseded' AND parent='new' AND reviewed IS NULL AND approval IS NULL`,s.parent,s.path,s.topic)
+  if(!base||await identify(base)!==base.id)return false
+  const original=JSON.parse(base.payload) as Draft
+  const g=parsed.data
+  return JSON.stringify(original.guide)===JSON.stringify(c.guide)&&guidePath(g)===s.path&&
+    g.keyword===c.guide.keyword&&g.period===c.guide.period&&g.denomination===c.guide.denomination&&
+    g.issuer===c.guide.issuer&&!g.image&&JSON.stringify({...data,guide:original.guide})===base.payload
+}
+
 export async function decideSEO(env:Env,id:string,action:'publish'|'reject'|'withdraw',time:number){
   const s=await one<Edition>(env,'SELECT * FROM seo_editions WHERE id=?',id)
   if(!s||await identify(s)!==id)return fail(409,'Refresh and review the current version.')
@@ -157,7 +173,7 @@ export async function decideSEO(env:Env,id:string,action:'publish'|'reject'|'wit
     if(!gate||gate.paused||gate.mode!==3||s.state!=='draft')return fail(409,'Publication unavailable.')
     if(s.kind==='guide'){
       const c=candidate(s.topic),known=await coverage(env)
-      if(!c||c.path!==s.path||JSON.stringify(c.guide)!==JSON.stringify(data.guide)||c.family!==data.family||
+      if(!c||c.path!==s.path||!await matchesSource(env,s,data,c,time)||c.family!==data.family||
         known.has(s.path)||known.has(normal(c.guide.keyword)))
         return fail(409,'A source or the existing coverage has changed.')
     }else{

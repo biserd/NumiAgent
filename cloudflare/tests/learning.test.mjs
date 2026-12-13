@@ -294,6 +294,49 @@ test('Dated aliases are folded into existing guides, including legacy drafts bef
   assert.equal(db.prepare("SELECT count(*) n FROM seo_editions WHERE state='published'").get().n,0)
   assert.equal(db.prepare('SELECT count(*) n FROM engine_spend').get().n,0)
 })
+test('Research replacements require valid citations, an untouched superseded draft and a new editorial decision',async()=>{
+  const {draftSEO,decideSEO}=await import('../src/worker/seoEditions.ts')
+  const {guideSchema}=await import('../src/shared/guides.ts')
+  const {digest}=await import('../src/worker/core.ts')
+  const {env,db}=seeded()
+  const path='/reference/us-coins/1983-quarter'
+  db.prepare("INSERT INTO seo_terms VALUES('1983 quarter',500,'[]','2026-12-12','2026-12-12','gap',?,'check date')").run(path)
+  await draftSEO(env,baseTime)
+  const old=db.prepare('SELECT * FROM seo_editions WHERE path=?').get(path)
+  const packet=JSON.parse(old.payload)
+  packet.guide.study={checked:'2026-12-12',sections:[
+    {heading:'Read both sides',refs:[1],paragraphs:[packet.guide.front]},
+    {heading:'Check the date',refs:[2],paragraphs:[packet.guide.back],table:{columns:['Mint','Design','Denomination'],rows:[['Denver','Washington','Quarter']]}}]}
+  const g=packet.guide
+  assert.ok(guideSchema.safeParse(g).success)
+  for(const refs of [[],[3],[2,2]]){
+    const invalid=structuredClone(g)
+    invalid.study.sections[1].refs=refs
+    assert.equal(guideSchema.safeParse(invalid).success,false)
+  }
+  const invalid=structuredClone(g)
+  invalid.sources[1].url='https://www.ngccoin.com.example.org/price-guide/'
+  assert.equal(guideSchema.safeParse(invalid).success,false)
+  const insert=async data=>{
+    const body=JSON.stringify(data)
+    const id=await digest(JSON.stringify(['guide',path,old.topic,old.id,body]))
+    db.prepare("INSERT INTO seo_editions(id,path,kind,topic,parent,payload,created) VALUES(?,?,'guide',?,?,?,?)")
+      .run(id,path,old.topic,old.id,body,baseTime)
+    return id
+  }
+  db.prepare("UPDATE seo_editions SET state='superseded' WHERE id=?").run(old.id)
+  await assert.rejects(decideSEO(env,old.id,'publish',baseTime))
+  const wrong=await insert({...packet,volume:900})
+  await assert.rejects(decideSEO(env,wrong,'publish',baseTime))
+  await decideSEO(env,wrong,'reject',baseTime)
+  const id=await insert(packet)
+  const visible=()=>db.prepare('SELECT record FROM seo_guides WHERE path=?').get(path)
+  assert.equal(visible(),undefined)
+  await decideSEO(env,id,'publish',baseTime)
+  assert.deepEqual(JSON.parse(visible().record),g)
+  await decideSEO(env,id,'withdraw',baseTime+1)
+  assert.equal(visible(),undefined)
+})
 test('A weak page receives a concrete revision. Limited data and stale evidence cannot publish. Withdrawal restores the original.',async()=>{
   const {draftSEO,decideSEO,currentRevision}=await import('../src/worker/seoEditions.ts')
   const {revisit}=await import('../src/worker/revisits.ts')

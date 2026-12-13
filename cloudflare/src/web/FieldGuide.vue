@@ -4,6 +4,7 @@ import { categories } from '../shared/guideLabels'
 import { appStoreUrl } from './launch'
 import FreeScan from './FreeScan.vue'
 import ImprovedLead from './ImprovedLead.vue'
+import GuideStudy from './GuideStudy.vue'
 import Weekly from './Weekly.vue'
 import CollectorTools from './CollectorTools.vue'
 import AnalyticsPreference from './AnalyticsPreference.vue'
@@ -75,16 +76,19 @@ onMounted(async()=>{
         </article>
         <template v-else-if="g && labels">
           <div class="read">
-            <section v-for="(para,i) in [g.front,g.back,g.check]" :key="i">
-              <h2>{{labels[i+1]}}</h2><p>{{para}}</p>
-            </section>
+            <GuideStudy v-if="g.study" :guide="g"/>
+            <template v-else>
+              <section v-for="(para,i) in [g.front,g.back,g.check]" :key="i">
+                <h2>{{labels[i+1]}}</h2><p>{{para}}</p>
+              </section>
+            </template>
             <section>
               <h2>Compare your {{g.category==='banknotes'?'note':'coin'}}</h2>
               <p>Check the suggestion against the design above. If a detail is unclear, keep it open for review.</p>
               <a class="button primary" href="/scan">Identify from photos</a>
               <a v-if="available" :href="page.campaign||appStoreUrl" data-marketing-event="app_store_click">Save a collection on iPhone or iPad</a>
             </section>
-            <section><h2>Sources</h2><p v-for="s of g.sources" :key="s.url"><a :href="s.url">{{s.name}}</a></p><small>Reviewed {{page.revision?.updated??page.reviewed}}</small></section>
+            <section><h2>Sources</h2><p v-for="(s,i) of g.sources" :key="s.url"><span v-if="g.study">{{i+1}}. </span><a :href="s.url">{{s.name}}</a></p><small>Reviewed {{page.revision?.updated??page.reviewed}}</small></section>
           </div>
         </template>
         <div v-else-if="es" class="read">

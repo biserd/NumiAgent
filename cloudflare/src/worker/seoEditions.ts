@@ -2,7 +2,8 @@ import {all,one,run,fail,digest,type Env} from './core'
 import {audit,controls} from './learning'
 import {candidate,guideCoverage} from './coinResearch'
 import {dayKey,daySeconds,monday,normal} from '../shared/learning'
-import {guidePath,guideSchema,type Guide} from '../shared/guides'
+import {verified} from './research'
+import {asReading,guidePath,guideSchema,type Guide} from '../shared/guides'
 import {blogPosts} from '../web/blogPosts'
 import {published} from './publishing'
 import type {Revision,Comparison} from '../shared/growth'
@@ -90,7 +91,7 @@ async function proposedRefresh(env:Env,check:Check){
 async function save(env:Env,time:number,kind:Edition['kind'],path:string,topic:string,parent:string,data:Draft){
   const payload=JSON.stringify(data)
   const id=await identify({kind,path,topic,parent,payload})
-  const r=await run(env,`INSERT OR IGNORE INTO seo_editions(id,path,kind,topic,parent,payload,created)
+  const r=await run(env,`INSERT OR IGNORE INTO seo_briefs(id,path,kind,topic,parent,payload,created)
     VALUES(?,?,?,?,?,?,?)`,id,path,kind,topic,parent,payload,time)
   return Number(r.meta.changes)
 }
@@ -112,6 +113,9 @@ export async function draftSEO(env:Env,time:number){
       env.DB.prepare("UPDATE seo_editions SET state='superseded' WHERE id=? AND state='draft'").bind(row.id),
       audit(env,'duplicate guide held',row.path,{target,id:row.id})])
   }
+  for(const b of await all<{id:string;path:string}>(env,"SELECT id,path FROM seo_briefs WHERE kind='guide' AND state='research'")){
+    if(known.has(b.path))await run(env,"UPDATE seo_briefs SET state='covered' WHERE id=?",b.id)
+  }
   const gaps=await all<{path:string}>(env,"SELECT DISTINCT path FROM seo_terms WHERE intent='gap'")
   for(const {path} of gaps){
     const target=known.get(path)
@@ -121,7 +125,7 @@ export async function draftSEO(env:Env,time:number){
       env.DB.prepare("UPDATE seo_terms SET intent='covered',reason='Use existing guide',path=? WHERE path=? AND intent='gap'").bind(target,path)])
   }
   const taken=await all<{path:string;family:string;created:number}>(env,
-    "SELECT path,json_extract(payload,'$.family') family,created FROM seo_editions WHERE kind='guide' AND state!='superseded'")
+    "SELECT path,json_extract(payload,'$.family') family,created FROM seo_editions WHERE kind='guide' AND state!='superseded' UNION ALL SELECT path,json_extract(payload,'$.family'),created FROM seo_briefs WHERE kind='guide' AND state='research'")
   const families=new Set(taken.map(s=>s.family))
   const paths=new Set(taken.map(g=>g.path))
   const pool=await all<Term>(env,`SELECT query,volume,path,refreshed FROM seo_terms
@@ -136,7 +140,8 @@ export async function draftSEO(env:Env,time:number){
     paths.add(c.path);families.add(c.family)
   }
   const reviews=await all<Check>(env,`SELECT path,edition,milestone,detail,evidence FROM growth_revisits r
-    WHERE status='review' AND observed>=? AND NOT EXISTS(SELECT 1 FROM seo_editions d WHERE d.path=r.path
+    WHERE status='review' AND observed>=? AND NOT EXISTS(SELECT 1 FROM seo_briefs b WHERE b.path=r.path AND b.state='research')
+      AND NOT EXISTS(SELECT 1 FROM seo_editions d WHERE d.path=r.path
       AND (d.state='draft' OR (d.kind='refresh' AND d.parent=r.edition AND json_extract(d.payload,'$.check.milestone')=r.milestone)))
     ORDER BY observed DESC,milestone DESC LIMIT 12`,dayKey(time-28*daySeconds))
   for(const check of reviews){
@@ -144,21 +149,21 @@ export async function draftSEO(env:Env,time:number){
     if(proposal)updated+=await save(env,time,'refresh',check.path,proposal.before.title,check.edition,proposal)
     if(updated>=3)break
   }
-  return added+' new guides, '+updated+' proposed revisions'
+  return added+' guide research briefs, '+updated+' revision briefs'
 }
 
 // A researched replacement may change the writing, never the source draft’s
 // identity or evidence. No public API accepts custom article text.
 async function matchesSource(env:Env,s:Edition,data:Draft,c:NonNullable<ReturnType<typeof candidate>>,time:number){
-  if(!data.guide?.study)return s.parent==='new'&&JSON.stringify(c.guide)===JSON.stringify(data.guide)
+  if(!data.guide?.study||!await verified(env,s.path,asReading(data.guide),time))return false
   const parsed=guideSchema.safeParse(data.guide)
-  if(!parsed.success||!parsed.data.study||parsed.data.study.checked>dayKey(time))return false
-  const base=await one<Edition>(env,`SELECT * FROM seo_editions WHERE id=? AND path=? AND topic=?
-    AND kind='guide' AND state='superseded' AND parent='new' AND reviewed IS NULL AND approval IS NULL`,s.parent,s.path,s.topic)
+  if(!parsed.success)return false
+  const base=await one<Edition>(env,`SELECT * FROM seo_briefs WHERE id=? AND path=? AND topic=?
+    AND kind='guide' AND state='used'`,s.parent,s.path,s.topic)
   if(!base||await identify(base)!==base.id)return false
   const original=JSON.parse(base.payload) as Draft
   const g=parsed.data
-  return JSON.stringify(original.guide)===JSON.stringify(c.guide)&&guidePath(g)===s.path&&
+  return guidePath(g)===s.path&&
     g.keyword===c.guide.keyword&&g.period===c.guide.period&&g.denomination===c.guide.denomination&&
     g.issuer===c.guide.issuer&&!g.image&&JSON.stringify({...data,guide:original.guide})===base.payload
 }
@@ -179,7 +184,9 @@ export async function decideSEO(env:Env,id:string,action:'publish'|'reject'|'wit
     }else{
       const check=await one<Check>(env,`SELECT path,edition,milestone,detail,evidence FROM growth_revisits
         WHERE status='review' AND path=? AND edition=? AND milestone=?`,s.path,s.parent,data.check?.milestone??0)
-      if(!check||JSON.stringify(await proposedRefresh(env,check))!==s.payload)return fail(409,'The source page or the performance evidence changed.')
+      const source=check&&await proposedRefresh(env,check)
+      if(!source||!await verified(env,s.path,data.revision?.research,time)||
+         JSON.stringify({...source,revision:{...source.revision,research:data.revision?.research}})!==s.payload)return fail(409,'The source page or the performance evidence changed.')
       statements.push(env.DB.prepare(`UPDATE seo_editions SET state='superseded' WHERE id=? AND state='published'
         AND EXISTS(SELECT 1 FROM engine_control WHERE paused=0 AND mode=3) AND EXISTS(SELECT 1 FROM seo_editions WHERE id=? AND state='draft')`).bind(s.parent,id))
     }

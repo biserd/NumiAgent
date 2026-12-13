@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import GuideStudy from './GuideStudy.vue'
 import type {Revision} from '../shared/growth'
 defineProps<{revision:Revision}>()
 </script>
@@ -7,6 +8,7 @@ defineProps<{revision:Revision}>()
     <h2>{{revision.heading}}</h2>
     <p>{{revision.body}}</p>
     <a href="/scan" class="button primary">{{revision.action}}</a>
+    <GuideStudy v-if="revision.research" :guide="revision.research" references/>
   </section>
 </template>
 <style scoped>

@@ -1,3 +1,4 @@
+import {example,bytes} from './research-fixture.mjs'
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
 import {registerHooks} from 'node:module'
@@ -11,12 +12,12 @@ registerHooks({resolve(specifier,context,next){
 }})
 function memory(){
   const db=new DatabaseSync(':memory:')
-  for(const name of ['0017_growth','0018_growth_engine','0019_publishing','0020_seo'])db.exec(readFileSync('migrations/'+name+'.sql','utf8'))
+  for(const name of ['0017_growth','0018_growth_engine','0019_publishing','0020_seo','0021_research'])db.exec(readFileSync('migrations/'+name+'.sql','utf8'))
   const prepare=(sql,params=[])=>{
     const s=db.prepare(sql)
     return {bind:(...args)=>prepare(sql,args),run:()=>({meta:s.run(...params)}),first:()=>s.get(...params)??null,all:()=>({results:s.all(...params)})}
   }
-  return {db,env:{DB:{prepare,batch:rows=>rows.map(r=>r.run())},APP_MODE:'test',APP_ORIGIN:'http://localhost:8000'}}
+  return {db,env:{PHOTOS:{get:async()=>({size:bytes.length,arrayBuffer:async()=>new Uint8Array(bytes).buffer})},DB:{prepare,batch:rows=>rows.map(r=>r.run())},APP_MODE:'test',APP_ORIGIN:'http://localhost:8000'}}
 }
 test('End-to-end fixed-window replay runs real planning, decisions, re-ranking, reporting and rollback rules',async()=>{
   const {discover,plan,evaluate,report}=await import('../src/worker/learning.ts')
@@ -100,6 +101,15 @@ test('Collector calculator, spreadsheet and median leave private data in the tab
 
 const baseTime=Date.parse('2026-12-12T09:00:00Z')/1000
 const day=86400
+async function complete(db,env,time){
+  const {processResearch}=await import('../src/worker/research.ts')
+  for(const r of db.prepare("SELECT id AS base,NULL AS refs FROM seo_briefs WHERE state='research' UNION ALL SELECT fingerprint,json_extract(payload,'$.sources') FROM growth_calendar WHERE state='review' AND kind='article'").all()){
+    const input=example(time,r.refs?JSON.parse(r.refs).map(s=>s.path):undefined)
+    input.study.sections[0].heading+=' '+r.base.slice(0,10)
+    db.prepare("INSERT OR IGNORE INTO research_inbox(base,body) VALUES(?,?)").run(r.base,JSON.stringify(input))
+  }
+  await processResearch(env,time)
+}
 function seeded(){
   const {db,env}=memory()
   for(const g of JSON.parse(readFileSync('editorial/guides.json','utf8'))){
@@ -113,6 +123,10 @@ test('Calendar has nine distinct slots. Approval is edition-specific, timed, rev
   const {env,db}=seeded()
   await planCalendar(env,baseTime)
   await planCalendar(env,baseTime)
+  const incomplete=db.prepare("SELECT * FROM growth_calendar WHERE kind='article' LIMIT 1").get()
+  assert.equal(incomplete.state,'review')
+  await assert.rejects(decideSlot(env,incomplete.id,incomplete.fingerprint,true,baseTime))
+  await complete(db,env,baseTime)
   const rows=db.prepare('SELECT * FROM growth_calendar ORDER BY due').all()
   assert.deepEqual(rows.map(r=>r.kind),['article','social','video','article','social','video','article','social','newsletter'])
   const [a,,,b]=rows
@@ -139,6 +153,7 @@ test('Thirteen consecutive full weeks have no duplicate article or reversed pair
   for(let week=0;week<13;week++){
     const t=baseTime+week*7*day
     assert.match(await planCalendar(env,t),/9\/9/)
+    await complete(db,env,t)
     const rows=db.prepare("SELECT * FROM growth_calendar WHERE kind='article' AND week=?").all(monday(t+7*day))
     assert.equal(rows.length,3)
     for(const row of rows){
@@ -253,6 +268,8 @@ test('Related searches create grounded drafts, consolidate mint and value querie
   for(let i=0;i<2;i++){await expandKeywords(env,baseTime,request);await draftSEO(env,baseTime)}
   assert.equal(paid,1)
   assert.equal(db.prepare('SELECT count(*) n FROM seo_terms WHERE intent=?').get('covered').n,3)
+  assert.equal(db.prepare('SELECT count(*) n FROM seo_editions').get().n,0)
+  await complete(db,env,baseTime)
   assert.equal(db.prepare('SELECT count(*) n FROM seo_editions').get().n,2)
   const path='/reference/us-coins/1983-quarter'
   const {id}=db.prepare('SELECT id FROM seo_editions WHERE path=?').get(path)
@@ -263,7 +280,7 @@ test('Related searches create grounded drafts, consolidate mint and value querie
   await assert.rejects(decideSEO(env,id,'publish',baseTime))
   db.exec('UPDATE engine_control SET paused=0')
   await decideSEO(env,id,'publish',baseTime)
-  assert.equal(JSON.parse(visible().record).sources.length,2)
+  assert.equal(JSON.parse(visible().record).sources.length,10)
   await assert.rejects(decideSEO(env,id,'publish',baseTime))
   await decideSEO(env,id,'withdraw',baseTime+1)
   assert.equal(visible(),undefined)
@@ -283,6 +300,7 @@ test('Dated aliases are folded into existing guides, including legacy drafts bef
   const old=db.prepare('SELECT * FROM growth_guides WHERE path=?').get(prefix+'1944-wheat-penny')
   db.prepare('DELETE FROM growth_guides WHERE path=?').run(old.path)
   await draftSEO(env,baseTime)
+  await complete(db,env,baseTime)
   const {id}=db.prepare('SELECT id FROM seo_editions WHERE topic=?').get(first)
   db.prepare('INSERT INTO growth_guides VALUES(?,?,?,?,?,?,?,?)').run(...Object.values(old))
   await assert.rejects(decideSEO(env,id,'publish',baseTime))
@@ -290,6 +308,7 @@ test('Dated aliases are folded into existing guides, including legacy drafts bef
   assert.equal(db.prepare('SELECT state FROM seo_editions WHERE id=? AND reviewed IS NULL').get(id).state,'superseded')
   const covered=db.prepare("SELECT path FROM seo_terms WHERE intent='covered' ORDER BY path").all()
   assert.deepEqual(covered.map(t=>t.path),[old.path,prefix+'1964-kennedy-half-dollar'])
+  await complete(db,env,baseTime)
   assert.equal(db.prepare("SELECT count(*) n FROM seo_editions WHERE state='draft'").get().n,3)
   assert.equal(db.prepare("SELECT count(*) n FROM seo_editions WHERE state='published'").get().n,0)
   assert.equal(db.prepare('SELECT count(*) n FROM engine_spend').get().n,0)
@@ -302,7 +321,7 @@ test('Research replacements require valid citations, an untouched superseded dra
   const path='/reference/us-coins/1983-quarter'
   db.prepare("INSERT INTO seo_terms VALUES('1983 quarter',500,'[]','2026-12-12','2026-12-12','gap',?,'check date')").run(path)
   await draftSEO(env,baseTime)
-  const old=db.prepare('SELECT * FROM seo_editions WHERE path=?').get(path)
+  const old=db.prepare('SELECT * FROM seo_briefs WHERE path=?').get(path)
   const packet=JSON.parse(old.payload)
   packet.guide.study={checked:'2026-12-12',sections:[
     {heading:'Read both sides',refs:[1],paragraphs:[packet.guide.front]},
@@ -324,18 +343,42 @@ test('Research replacements require valid citations, an untouched superseded dra
       .run(id,path,old.topic,old.id,body,baseTime)
     return id
   }
-  db.prepare("UPDATE seo_editions SET state='superseded' WHERE id=?").run(old.id)
+  db.prepare("UPDATE seo_briefs SET state='used' WHERE id=?").run(old.id)
   await assert.rejects(decideSEO(env,old.id,'publish',baseTime))
   const wrong=await insert({...packet,volume:900})
   await assert.rejects(decideSEO(env,wrong,'publish',baseTime))
   await decideSEO(env,wrong,'reject',baseTime)
+  const thin=await insert(packet)
+  await assert.rejects(decideSEO(env,thin,'publish',baseTime))
+  await decideSEO(env,thin,'reject',baseTime)
+  Object.assign(packet.guide,example(baseTime))
   const id=await insert(packet)
   const visible=()=>db.prepare('SELECT record FROM seo_guides WHERE path=?').get(path)
   assert.equal(visible(),undefined)
   await decideSEO(env,id,'publish',baseTime)
-  assert.deepEqual(JSON.parse(visible().record),g)
+  assert.deepEqual(JSON.parse(visible().record),packet.guide)
   await decideSEO(env,id,'withdraw',baseTime+1)
   assert.equal(visible(),undefined)
+})
+test('Research holds short, unlinked, stale, invalid photo and repeated source submissions before editorial approval',async()=>{
+  const {env}=seeded()
+  const {verified}=await import('../src/worker/research.ts')
+  const path='/reference/us-coins/1983-quarter'
+  assert.ok(await verified(env,path,example(baseTime),baseTime))
+  for(const breakRule of [
+    r=>r.study.sections.pop(),r=>r.study.sections[0].paragraphs=['Short'],r=>r.study.links.pop(),
+    r=>r.study.links[0].path=path,r=>r.study.links[0].path='/reference/us-coins/not-published',
+    r=>delete r.study.photo,r=>r.study.photo.width++,r=>r.study.photo.digest='0'.repeat(64),
+    r=>r.study.checked='2025-01-01',r=>r.study.sections[3].refs=[],
+    r=>r.sources[0].url=r.sources[1].url+'?variant=1',r=>r.study.sections[0].paragraphs[0]+=' Sold for $100 in lot 10.',
+    r=>delete r.study.sections[0].table
+  ]){
+    const record=example(baseTime)
+    breakRule(record)
+    assert.equal(await verified(env,path,record,baseTime),undefined)
+  }
+  env.PHOTOS.get=async()=>null
+  assert.equal(await verified(env,path,example(baseTime),baseTime),undefined)
 })
 test('A weak page receives a concrete revision. Limited data and stale evidence cannot publish. Withdrawal restores the original.',async()=>{
   const {draftSEO,decideSEO,currentRevision}=await import('../src/worker/seoEditions.ts')
@@ -343,7 +386,7 @@ test('A weak page receives a concrete revision. Limited data and stale evidence 
   const {env,db}=seeded()
   const path='/reference/us-coins/1977-quarter'
   db.prepare("INSERT INTO growth_views VALUES('2026-12-04',?,70,0,0)").run(path)
-  await revisit(env,baseTime);await draftSEO(env,baseTime)
+  await revisit(env,baseTime);await draftSEO(env,baseTime);await complete(db,env,baseTime)
   const rows=db.prepare('SELECT * FROM seo_editions').all()
   assert.equal(rows.length,1)
   const {id,payload}=rows[0],data=JSON.parse(payload)

@@ -1,6 +1,7 @@
-import type { Guide } from './guides.ts'
+import type { Guide,Reading } from './guides.ts'
 
 export interface Comparison {
+  research?:Reading
   title:string
   description:string
   keyword:string
@@ -10,7 +11,7 @@ export interface Comparison {
   sections:{label:string;left:string;right:string}[]
   guides:{title:string;keyword:string;path:string;sources:Guide['sources']}[]
 }
-export type Revision={title:string;description:string;heading:string;body:string;action:string;updated:string}
+export type Revision={title:string;description:string;heading:string;body:string;action:string;updated:string;research?:Reading}
 export interface GrowthPage {
   revision?:Revision
   staticPost?:boolean

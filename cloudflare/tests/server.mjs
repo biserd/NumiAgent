@@ -1,3 +1,4 @@
+import {example,photoFile} from './research-fixture.mjs'
 import { mkdtemp, readFile, writeFile } from 'node:fs/promises'
 import { spawn } from 'node:child_process'
 import { once } from 'node:events'
@@ -28,6 +29,23 @@ export async function localServer(port) {
   const seed = spawn(process.execPath,[wrangler,'d1','execute','REFERENCE_CATALOG','--local','--persist-to',storage,'--file',catalog],{env,stdio:'inherit'})
   const [seedCode] = await once(seed,'exit')
   if (seedCode!==0) throw new Error('D1 reference catalog setup failed')
+  const local=async args=>{
+    const child=spawn(process.execPath,[wrangler,...args,'--local','--persist-to',storage],{env,stdio:'inherit'})
+    if((await once(child,'exit'))[0]!==0)throw Error('Research fixture setup failed')
+  }
+  await local(['r2','object','put','numisgraph-local/'+photoFile,'--file',photoFile])
+  async function research(panel,packet){
+    const submissions=panel.seo.filter(d=>d.state==='research').map(r=>[r.id,undefined])
+    submissions.push([panel.calendar.find(r=>r.kind==='article').fingerprint,packet.sources.map(s=>s.path)])
+    const fixture=(id,paths)=>{
+      const input=example(Date.now()/1000,paths)
+      input.study.sections[0].heading+=' '+id.slice(0,10)
+      return input
+    }
+    const script=join(storage,'research.sql')
+    await writeFile(script,submissions.map(([id,paths])=>"INSERT INTO research_inbox(base,body) VALUES('"+id+"','"+JSON.stringify(fixture(id,paths)).replaceAll("'","''")+"');").join('\n'))
+    await local(['d1','execute','DB','--file',script])
+  }
   const worker=spawn(process.execPath,[wrangler,'dev','--ip','127.0.0.1','--port',String(port),'--inspector-port',String(port+1000),'--persist-to',storage,'--env-file',vars],{env,stdio:['ignore','pipe','pipe']})
   function close() {
     if (worker.exitCode!==null) return
@@ -39,7 +57,7 @@ export async function localServer(port) {
   const deadline=Date.now()+65000
   while(Date.now()<deadline) {
     if(worker.exitCode!==null) throw new Error(logs)
-    try { if ((await fetch(url+'/api/v1/health',{signal:AbortSignal.timeout(3000)})).ok) return {url,logs:()=>logs,close} }
+    try { if ((await fetch(url+'/api/v1/health',{signal:AbortSignal.timeout(3000)})).ok) return {url,research,logs:()=>logs,close} }
     catch {}
     await new Promise(resolve=>setTimeout(resolve,400))
   }

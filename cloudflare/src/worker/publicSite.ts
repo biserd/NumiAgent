@@ -25,8 +25,10 @@ export async function publicPage(request:Request,url:URL,env:Env,growth?:GrowthP
   const canonical=canonicalOrigin+path
   const article=growth?.staticPost&&page?.article?{...page.article,updated:growth.revision!.updated}:page?.article
   const collectionImage=path==='/' || path==='/features' || path==='/about' || path==='/privacy'
-  const photo=growth?.guide?.image
-  const image=photo ? canonicalOrigin+'/reference/images/'+photo.digest+'.png' : path==='/' || (growth&&!growth.staticPost) ? canonicalOrigin+'/launch-media/iphone-ipad.jpg' :
+  const reading=growth?.revision?.research??growth?.comparison?.research
+  const plate=reading?.study.photo??growth?.guide?.study?.photo
+  const photo=plate??growth?.guide?.image
+  const image=plate?canonicalOrigin+'/reference/plates/'+plate.digest+'.'+plate.format:photo ? canonicalOrigin+'/reference/images/'+photo.digest+'.png' : path==='/' || (growth&&!growth.staticPost) ? canonicalOrigin+'/launch-media/iphone-ipad.jpg' :
     page?.image ? canonicalOrigin+page.image.path : collectionImage ? url.origin+'/collection-hero.jpg' : canonicalOrigin+'/roman-bronze.jpg'
   const schema:Record<string,unknown>[]=article ? [{
     '@type':'BlogPosting',headline:growth?.revision?.title??page!.title,description,url:canonical,mainEntityOfPage:canonical,
@@ -47,7 +49,7 @@ export async function publicPage(request:Request,url:URL,env:Env,growth?:GrowthP
     '@type':'BlogPosting',headline:growth.title,description,url:canonical,inLanguage:'en',mainEntityOfPage:canonical,
     datePublished:growth.reviewed,dateModified:growth.revision?.updated??growth.reviewed,author:{'@type':'Organization',name:brand,url:canonicalOrigin+'/about'},
     publisher:{'@type':'Organization',name:brand,url:canonicalOrigin+'/'},
-    citation:[...new Set(growth.comparison.guides.flatMap(g=>g.sources.map(s=>s.url)))]
+    ...(plate?{image:[image]}:{}),citation:[...new Set([...growth.comparison.guides.flatMap(g=>g.sources.map(s=>s.url)),...(reading?.sources.map(s=>s.url)??[])])]
   }
   else if(growth&&!growth.posts&&!growth.staticPost) schema[0]={
     '@type':growth.guide?'Article':path==='/reference'?'CollectionPage':'WebPage',

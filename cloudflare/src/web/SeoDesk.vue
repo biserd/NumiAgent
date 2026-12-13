@@ -9,6 +9,7 @@ const props=defineProps<{rows:Row[];terms:Row[];busy:boolean;active:boolean}>()
 const emit=defineEmits<{decide:[command:unknown]}>()
 const selected=ref(''),packet=ref<Packet>(),checked=ref(false),message=ref('')
 const drafts=computed(()=>props.rows.filter(r=>r.state==='draft'))
+const briefs=computed(()=>props.rows.filter(r=>r.state==='research'))
 const live=computed(()=>props.rows.filter(r=>r.state==='published'))
 const activeRow=computed(()=>props.rows.find(r=>r.id===selected.value))
 async function open(row:Row){
@@ -35,6 +36,10 @@ function decide(decision:string){
         <small>{{d.kind==='guide'?'New guide':'Revision'}}</small><b>{{d.topic}}</b><span>Review →</span>
       </button>
       <p v-if="!drafts.length">No drafts need approval. Discovery runs weekly and performance checks run daily.</p>
+      <details v-if="briefs.length"><summary>Awaiting research · {{briefs.length}}</summary>
+        <p>These topics need a sourced article, a photograph and related guides before review.</p>
+        <p v-for="b of briefs" :key="b.id">{{b.topic}}</p>
+      </details>
       <details v-if="live.length"><summary>Published editions · {{live.length}}</summary>
         <button class="row" v-for="d of live" :key="d.id" @click="open(d)">{{d.topic}} · {{d.kind}} →</button>
       </details>
@@ -66,12 +71,13 @@ function decide(decision:string){
           <h3>Proposed opening</h3><h2>{{packet.revision.title}}</h2><p>{{packet.revision.description}}</p>
           <b>{{packet.revision.heading}}</b><p>{{packet.revision.body}}</p>
           <p>Scanner link · {{packet.revision.action}}</p>
+          <GuideStudy v-if="packet.revision.research" :guide="packet.revision.research" preview references/>
           <p>The original guide follows this opening.</p>
         </template>
         <h3>Verify against the sources</h3>
         <p v-for="(s,i) of packet.guide?.sources??packet.refs" :key="s.url"><span v-if="packet.guide?.study">{{i+1}}. </span><a :href="s.url" target="_blank" rel="noopener noreferrer">{{s.name}} ↗</a></p>
         <template v-if="activeRow.state==='draft'">
-          <label><input type="checkbox" v-model="checked"> I verified the facts, sources and search intent for this edition.</label>
+          <label><input type="checkbox" v-model="checked"> I verified the facts, sources and search intent for this edition. I also checked the image rights and related pages.</label>
           <p v-if="!active">Publication requires active Autonomous mode.</p>
           <div class="buttons"><button class="primary" :disabled="!checked||busy||!active" @click="decide('publish')">Approve and publish</button>
             <button :disabled="busy" @click="decide('reject')">Reject draft</button></div>

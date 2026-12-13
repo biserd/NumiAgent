@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import {computed,ref,watch} from 'vue'
+import GuideStudy from './GuideStudy.vue'
 import type {Comparison} from '../shared/growth'
 import {exportClip} from './shortVideo'
 type Row=Record<string,string|number>
@@ -48,6 +49,8 @@ async function video(row:Row){
         <template v-if="packet">
           <h2>{{packet.title}}</h2>
           <template v-if="packet.article">
+            <GuideStudy v-if="packet.article.research" :guide="packet.article.research" preview references/>
+            <p v-else>Research brief only. Approval opens when the full article, citations, internal links and photograph pass the checks.</p>
             <p>{{packet.article.description}}</p><h3>{{packet.article.question}}</h3><p>{{packet.article.method}}</p>
             <div v-for="s in packet.article.sections" :key="s.label">
               <h3>{{s.label}}</h3><div class="pair"><div v-for="(text,i) in [s.left,s.right]" :key="i"><b>{{packet.sources[i].keyword}}</b><p>{{text}}</p></div></div>
@@ -64,8 +67,8 @@ async function video(row:Row){
           <div v-for="g in packet.sources" :key="g.path"><a :href="g.path" target="_blank" rel="noopener">{{g.title}}</a>
             <ul><li v-for="s in g.sources" :key="s.url"><a :href="s.url" target="_blank" rel="noopener noreferrer">{{s.name}} ↗</a></li></ul></div>
           <p v-if="row.reason">{{row.reason}}</p>
-          <template v-if="row.state==='draft'">
-            <label><input type="checkbox" v-model="checked"> I checked this copy, its claims and sources.</label>
+          <template v-if="row.state==='draft'&&(!packet.article||packet.article.research)">
+            <label><input type="checkbox" v-model="checked"> I checked this copy, its claims and sources.<span v-if="packet.article"> I verified the photo, rights and related pages.</span></label>
             <button class="approve" :disabled="busy||!checked" @click="decide(row,true)">Approve {{row.kind}} for {{stamp(row)}} UTC</button>
           </template>
           <button v-if="['approved','published','ready'].includes(String(row.state))" :disabled="busy" @click="decide(row,false)">{{row.state==='published'?'Unpublish article':'Withdraw approval'}}</button>

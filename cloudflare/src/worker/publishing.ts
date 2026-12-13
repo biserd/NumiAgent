@@ -2,6 +2,7 @@ import {all,one,run,digest,fail,type Env} from './core'
 import {guidePath,guideSchema,type Guide} from '../shared/guides'
 import {daySeconds,dayKey,monday} from '../shared/learning'
 import type {Comparison} from '../shared/growth'
+import {verified} from './research'
 import {audit,controls} from './learning'
 import {connections,reserve,settle} from './growthSources'
 
@@ -131,8 +132,8 @@ export async function planCalendar(env:Env,time:number){
     const payload=JSON.stringify(packet),path=packet.article?.path??packet.sources[0].path
     const fingerprint=await hash({id,kind,payload,due,path})
     inserts.push(env.DB.prepare(`INSERT OR IGNORE INTO growth_calendar
-      (id,week,due,kind,subject,path,payload,fingerprint,created) VALUES(?,?,?,?,?,?,?,?,?)`)
-      .bind(id,week,due,kind,packet.article?.keyword??packet.sources[0].keyword,path,payload,fingerprint,time))
+      (id,week,due,kind,subject,path,payload,fingerprint,created,state,reason) VALUES(?,?,?,?,?,?,?,?,?,?,?)`)
+      .bind(id,week,due,kind,packet.article?.keyword??packet.sources[0].keyword,path,payload,fingerprint,time,kind==='article'?'review':'draft',kind==='article'?'Research required':null))
   }
   if(inserts.length)await env.DB.batch(inserts)
   const n=await one<{n:number}>(env,'SELECT count(*) n FROM growth_calendar WHERE week=?',week)
@@ -141,18 +142,23 @@ export async function planCalendar(env:Env,time:number){
 
 // Reconstruct the permitted packet on both approval and release. If an edition,
 // citation, claim, copy or destination has changed, a prior approval cannot travel.
-export async function validateSlot(env:Env,slot:Slot){
+export async function validateSlot(env:Env,slot:Slot,time=slot.due){
   if(await hash(slot)!==slot.fingerprint)return false
   const sourcesNow=await sources(env)
   const first=sourcesNow.find(x=>x.path===slot.path)
   const rebuilt=slot.kind==='article'?rankedPairs(sourcesNow).find(x=>x.packet.article?.path===slot.path)?.packet:
     first?companion(slot.kind,first):null
+  if(rebuilt?.article){
+    const input=JSON.parse(slot.payload).article?.research
+    if(!await verified(env,rebuilt.article.path,input,time,rebuilt.sources.map(s=>s.path)))return false
+    rebuilt.article.research=input
+  }
   return !!rebuilt&&JSON.stringify(rebuilt)===slot.payload
 }
 export async function decideSlot(env:Env,id:string,fingerprint:string,approve:boolean,time:number){
   const slot=await one<Slot>(env,'SELECT * FROM growth_calendar WHERE id=? AND fingerprint=?',id,fingerprint)
   if(!slot)return fail(409,'Refresh before reviewing this item.')
-  if(approve&&(slot.state!=='draft'||slot.due<=time||!await validateSlot(env,slot)))return fail(409,'The edition or the scheduled time has changed.')
+  if(approve&&(slot.state!=='draft'||slot.due<=time||!await validateSlot(env,slot,time)))return fail(409,'The edition or the scheduled time has changed.')
   if(!approve&&!['draft','approved','ready','published'].includes(slot.state))return fail(409,'This slot is closed.')
   const result=await env.DB.batch([env.DB.prepare(`UPDATE growth_calendar SET state=?,approved=?,reviewed=?
     WHERE id=? AND fingerprint=? AND state=?`).bind(approve?'approved':'withdrawn',approve?fingerprint:null,time,id,fingerprint,slot.state),
@@ -181,11 +187,11 @@ export async function releaseCalendar(env:Env,time:number){
   const policy=await controls(env)
   if(!policy||policy.paused||policy.mode!==3)return 'Disabled'
   await run(env,`UPDATE growth_calendar SET state='expired',reason='No timely approval or missed release window'
-    WHERE (state='draft' AND due<=?) OR (state='approved' AND due<=?)`,time,time-daySeconds)
+    WHERE ((state='draft' OR (state='review' AND kind='article')) AND due<=?) OR (state='approved' AND due<=?)`,time,time-daySeconds)
   const due=await all<Slot>(env,"SELECT * FROM growth_calendar WHERE state='approved' AND due<=? ORDER BY due LIMIT 9",time)
   let released=0
   for(const s of due){
-    if(s.approved!==s.fingerprint||!await validateSlot(env,s)){
+    if(s.approved!==s.fingerprint||!await validateSlot(env,s,time)){
       await run(env,"UPDATE growth_calendar SET state='blocked',reason='Source or version changed' WHERE id=? AND state='approved'",s.id)
       continue
     }

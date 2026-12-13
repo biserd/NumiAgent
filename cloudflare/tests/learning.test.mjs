@@ -156,6 +156,8 @@ test('The writer blocks unsupported figures, duplicate sources and thin articles
   assert.throws(render,/1879 from section 3/)
   part.paragraphs=[original+' This type sold for $800.']
   assert.throws(render,/price assertions/)
+  part.paragraphs=[original+' Look for the Philadelphia mint mark.']
+  assert.throws(render,/editor/)
   part.paragraphs=['A short note about the obverse.']
   assert.throws(render,/Previous counts/)
   part.paragraphs=[original]

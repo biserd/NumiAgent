@@ -207,7 +207,8 @@ export async function releaseCalendar(env:Env,time:number){
 }
 export async function published(env:Env,path?:string){
   return all<{path:string;title:string;description:string;date:string;article:string}>(env,`SELECT c.path,c.subject,
-    json_extract(c.payload,'$.article.title') title,json_extract(c.payload,'$.article.description') description,
+    COALESCE(json_extract(c.payload,'$.article.research.title'),json_extract(c.payload,'$.article.title')) title,
+    COALESCE(json_extract(c.payload,'$.article.research.summary'),json_extract(c.payload,'$.article.description')) description,
     date(c.released,'unixepoch') date,json_extract(c.payload,'$.article') article FROM growth_calendar c
     WHERE c.kind='article' AND c.state='published' AND c.approved=c.fingerprint
       AND NOT EXISTS (SELECT 1 FROM json_each(c.payload,'$.sources') s LEFT JOIN growth_guides g

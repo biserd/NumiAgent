@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import {computed,ref} from 'vue'
 import type {Guide} from '../shared/guides'
+import GuideStudy from './GuideStudy.vue'
 import type {Revision} from '../shared/growth'
 type Row=Record<string,string|number>
 type Packet={guide?:Guide;period?:number[];asOf?:string;volume?:number;before?:{title:string;description:string};revision?:Revision;refs?:Guide['sources'];check?:{detail:string;evidence:string;milestone:number}}
@@ -50,9 +51,12 @@ function decide(decision:string){
         <template v-if="packet.guide">
           <p>US query “{{activeRow.topic}}” · {{packet.volume?.toLocaleString()}} searches per month · {{packet.asOf}}</p>
           <h2>{{packet.guide.title}}</h2><p>{{packet.guide.summary}}</p>
-          <h3>Obverse</h3><p>{{packet.guide.front}}</p>
-          <h3>Reverse</h3><p>{{packet.guide.back}}</p>
-          <h3>What to verify</h3><p>{{packet.guide.check}}</p>
+          <GuideStudy v-if="packet.guide.study" :guide="packet.guide" preview/>
+          <template v-else>
+            <h3>Obverse</h3><p>{{packet.guide.front}}</p>
+            <h3>Reverse</h3><p>{{packet.guide.back}}</p>
+            <h3>What to verify</h3><p>{{packet.guide.check}}</p>
+          </template>
         </template>
         <template v-if="packet.revision&&packet.before&&packet.check">
           <h3>Why this change · Day {{packet.check.milestone}}</h3>
@@ -65,7 +69,7 @@ function decide(decision:string){
           <p>The original guide follows this opening.</p>
         </template>
         <h3>Verify against the sources</h3>
-        <p v-for="s of packet.guide?.sources??packet.refs" :key="s.url"><a :href="s.url" target="_blank" rel="noopener noreferrer">{{s.name}} ↗</a></p>
+        <p v-for="(s,i) of packet.guide?.sources??packet.refs" :key="s.url"><span v-if="packet.guide?.study">{{i+1}}. </span><a :href="s.url" target="_blank" rel="noopener noreferrer">{{s.name}} ↗</a></p>
         <template v-if="activeRow.state==='draft'">
           <label><input type="checkbox" v-model="checked"> I verified the facts, sources and search intent for this edition.</label>
           <p v-if="!active">Publication requires active Autonomous mode.</p>

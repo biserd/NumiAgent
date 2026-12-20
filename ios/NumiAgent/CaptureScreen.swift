@@ -402,7 +402,7 @@ struct CaptureScreen: View {
                         Button("Preview identification") { demoResult = true }
                     }
                     if demoResult {
-                        LabeledContent("Example candidate", value: "Jefferson nickel")
+                        LabeledContent("Example candidate", value: String(localized: "Jefferson nickel"))
                         Text("Review the image and catalog reference before accepting a suggestion.")
                             .font(.footnote).foregroundStyle(.secondary)
                     }

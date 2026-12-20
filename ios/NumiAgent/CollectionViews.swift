@@ -716,7 +716,8 @@ struct SpecimenScreen: View {
                         let row = VStack(alignment: .leading, spacing: 4) {
                             Text("\(sale.house) · Lot \(sale.lot)").font(.headline)
                             Text(sale.amount, format: .currency(code: sale.currency))
-                            Text("\(sale.date) · \(sale.basis == "hammer" ? "Hammer price" : "Includes buyer’s premium")")
+                            let basis = sale.basis == "hammer" ? String(localized: "Hammer price") : String(localized: "Includes buyer’s premium")
+                            Text("\(sale.date) · \(basis)")
                                 .font(.footnote).foregroundStyle(.secondary)
                         }
                         if demo { row }

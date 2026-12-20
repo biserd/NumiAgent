@@ -1,3 +1,5 @@
+"%@ · Lot %@" = "%@ · Lote %@";
+"Jefferson nickel" = "5 centavos de Jefferson";
 " incl. premium" = " com taxa";
 " · Issue %@" = " · Emissão %@";
 "%lld added to your collection" = "%lld adicionado à sua coleção";
@@ -105,7 +107,7 @@
 "Cancel pending work in this import?" = "Cancelar o trabalho pendente nesta importação?";
 "Canceled" = "Cancelado";
 "Capture" = "Capturar";
-"Capture activity" = "Atividade de captura";
+"Capture activity" = "Capturas";
 "Card style" = "Estilo de cartão";
 "Catalog reference" = "Referência do catálogo";
 "Catalog sources" = "Fontes do catálogo";
@@ -250,7 +252,7 @@
 "Find comparable sales" = "Encontrar vendas comparáveis";
 "Find issues" = "Buscar emissões";
 "Find the other record" = "Encontrar o outro registro";
-"Find the result under Capture activity in Collection." = "Encontre o resultado na atividade Captura na Coleção.";
+"Find the result under Capture activity in Collection." = "Confira o resultado em Capturas na sua coleção.";
 "Finding matches…" = "Encontrando correspondências…";
 "Finding realized sales" = "Encontrando vendas realizadas";
 "Fit" = "Ajustar";
@@ -294,7 +296,7 @@
 "Improve identification" = "Melhorar identificação";
 "In your collection" = "Na sua coleção";
 "Include my purchase price" = "Incluir meu preço de compra";
-"Includes buyer’s premium" = "Inclui o prêmio do comprador";
+"Includes buyer’s premium" = "Inclui a comissão do comprador";
 "Inscription" = "Inscrição";
 "Inscription on the piece" = "Inscrição na peça";
 "Insurance inventory CSV" = "CSV de inventário de seguro";
@@ -576,7 +578,7 @@
 "Series" = "Série";
 "Series or design" = "Série ou design";
 "Set or change the catalog match" = "Defina ou altere a correspondência do catálogo";
-"Settings" = "Configurações";
+"Settings" = "Ajustes";
 "Sextus Pompey" = "Sexto Pompeu";
 "Share card" = "Compartilhar cartão";
 "Share first visit summary" = "Compartilhar resumo da primeira visita";

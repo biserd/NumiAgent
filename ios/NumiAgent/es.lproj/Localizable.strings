@@ -1,3 +1,5 @@
+"%@ · Lot %@" = "%@ · Lote %@";
+"Jefferson nickel" = "5 centavos de Jefferson";
 " incl. premium" = " con prima";
 " · Issue %@" = " · Emisión %@";
 "%lld added to your collection" = "%lld añadido a tu colección";
@@ -8,7 +10,7 @@
 "%lld matching specimens need a catalog reference." = "Se necesitan referencias de catálogo para %lld ejemplares coincidentes.";
 "%lld of %lld" = "%lld de %lld";
 "%lld of %lld items processed" = "%lld de %lld elementos procesados";
-"%lld of %lld slots filled" = "%lld de %lld espacios completados";
+"%lld of %lld slots filled" = "%lld de %lld piezas";
 "%lld of 2" = "%lld de 2";
 "%lld of 2 photos" = "%lld de 2 fotos";
 "%lld photos could not be imported. Accepted photos are saved." = "No se pudieron importar %lld fotos. Las fotos aceptadas se guardaron.";
@@ -60,7 +62,7 @@
 "Additional auction feed" = "Fuente de subastas adicional";
 "Additional details" = "Detalles adicionales";
 "Additional specimen photo" = "Foto adicional del ejemplar";
-"Alerts pause when you fill this slot. Check auction status on biddr for discovery leads." = "Las alertas se pausan al rellenar este espacio. Consulta el estado de la subasta en biddr para pistas de descubrimiento.";
+"Alerts pause when you fill this slot. Check auction status on biddr for discovery leads." = "Las alertas se pausarán cuando consigas esta pieza. Consulta el estado de la subasta en biddr.";
 "All" = "Todo";
 "All folders" = "Todas las carpetas";
 "All items" = "Todos los ítems";
@@ -78,8 +80,8 @@
 "Auction record" = "Registro de subasta";
 "Auction results and settings" = "Resultados y ajustes de subasta";
 "Auction source unavailable. We’ll check again." = "Fuente de subasta no disponible. Lo volveremos a comprobar.";
-"Auction watches" = "Vigilancias de subasta";
-"Auctions for this gap" = "Subastas para este hueco";
+"Auction watches" = "Alertas de subastas";
+"Auctions for this gap" = "Subastas de esta pieza";
 "Automatic auction search is unavailable. Search the marketplaces below." = "La búsqueda automática de subastas no está disponible. Busca en los mercados siguientes.";
 "Automatic lookup is unavailable. Find a completed sale and add its original lot link." = "La búsqueda automática no está disponible. Encuentra una venta completada y añade el enlace al lote original.";
 "Automatic watch scheduled" = "Vigilancia automática programada";
@@ -105,7 +107,7 @@
 "Cancel pending work in this import?" = "¿Cancelar el trabajo pendiente en esta importación?";
 "Canceled" = "Cancelado";
 "Capture" = "Capturar";
-"Capture activity" = "Actividad de captura";
+"Capture activity" = "Capturas";
 "Card style" = "Estilo de tarjeta";
 "Catalog reference" = "Referencia del catálogo";
 "Catalog sources" = "Fuentes del catálogo";
@@ -250,7 +252,7 @@
 "Find comparable sales" = "Buscar ventas comparables";
 "Find issues" = "Buscar emisiones";
 "Find the other record" = "Buscar el otro registro";
-"Find the result under Capture activity in Collection." = "Busca el resultado en la actividad Captura dentro de Colección.";
+"Find the result under Capture activity in Collection." = "Busca el resultado en Capturas, dentro de Colección.";
 "Finding matches…" = "Buscando coincidencias…";
 "Finding realized sales" = "Encontrando ventas realizadas";
 "Fit" = "Ajustar";
@@ -294,7 +296,7 @@
 "Improve identification" = "Mejorar identificación";
 "In your collection" = "En tu colección";
 "Include my purchase price" = "Incluir mi precio de compra";
-"Includes buyer’s premium" = "Incluye la prima del comprador";
+"Includes buyer’s premium" = "Incluye la comisión del comprador";
 "Inscription" = "Inscripción";
 "Inscription on the piece" = "Inscripción en la pieza";
 "Insurance inventory CSV" = "CSV de inventario de seguro";
@@ -435,7 +437,7 @@
 "Paste sign-in link" = "Pega el enlace de inicio de sesión";
 "Paste the complete NumiAgent sign-in link from your email." = "Pega el enlace completo de inicio de sesión de NumiAgent de tu correo.";
 "Paused · checklist rule changed" = "Pausado · regla de lista de control cambiada";
-"Paused · slot filled" = "Pausado · ranura ocupada";
+"Paused · slot filled" = "En pausa · pieza adquirida";
 "Pending work was canceled." = "El trabajo pendiente se canceló.";
 "Photo" = "Foto";
 "Photo \\((available.firstIndex(of: side) ?? 0) + 1) of %lld" = "Foto \\((available.firstIndex(of: side) ?? 0) + 1) de %lld";
@@ -607,7 +609,7 @@
 "Start with one coin or banknote" = "Empieza con una pieza o billete";
 "Start with photos of a coin or banknote." = "Comienza con fotos de una pieza o billete.";
 "Status unverified" = "Estado no verificado";
-"Still needed" = "Aún necesario";
+"Still needed" = "Pendientes";
 "Stop watching" = "Dejar de vigilar";
 "Strong match" = "Coincidencia fuerte";
 "Suggest a checklist" = "Sugerir una lista de control";

@@ -12,11 +12,13 @@ permissions:
   contents: read
 
 env:
-  DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+  # Exercise both supported SDK generations. Main and manual runs check
+  # the same Xcode 27.2 toolchain used for the signed archive.
+  DEVELOPER_DIR: ${{ github.event_name == 'pull_request' && '/Applications/Xcode_26.6.app/Contents/Developer' || '/Applications/Xcode_27.2.app/Contents/Developer' }}
 
 jobs:
   build:
-    runs-on: xcode-27
+    runs-on: ${{ github.event_name == 'pull_request' && 'macos-26' || 'xcode-27' }}
     timeout-minutes: 50
     steps:
       - uses: actions/checkout@v4
@@ -110,7 +112,7 @@ jobs:
           path: ${{ runner.temp }}/numiagent-screenshots/*.png
           if-no-files-found: error
   ipad:
-    runs-on: xcode-27
+    runs-on: ${{ github.event_name == 'pull_request' && 'macos-26' || 'xcode-27' }}
     timeout-minutes: 35
     steps:
       - uses: actions/checkout@v4

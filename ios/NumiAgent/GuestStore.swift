@@ -14,7 +14,7 @@ enum GuestSide: String, Codable, CaseIterable, Identifiable {
 
 enum GuestStatus: String, Codable {
     case unidentified, confirmed
-    var title: String { self == .confirmed ? "Confirmed" : "Unidentified" }
+    var title: String { self == .confirmed ? String(localized: "Confirmed") : String(localized: "Unidentified") }
 }
 
 struct GuestOnlineJob: Codable {
@@ -99,7 +99,7 @@ struct GuestPiece: Codable, Identifiable {
 
     var displayTitle: String {
         title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-            ? (type == "banknote" ? "Unidentified banknote" : "Unidentified coin") : title
+            ? (type == "banknote" ? String(localized: "Unidentified banknote") : String(localized: "Unidentified coin")) : title
     }
 
     mutating func edit(_ field: GuestDetailField, value: String) {
@@ -185,7 +185,7 @@ struct GuestPiece: Codable, Identifiable {
 
 struct GuestCollection: Codable, Identifiable {
     var id = UUID()
-    var name = "My collection"
+    var name = String(localized: "My collection")
     var drafts: [GuestPiece] = []
     var pieces: [GuestPiece] = []
     var activeDraft: UUID?
@@ -199,12 +199,12 @@ enum GuestStorageError: LocalizedError {
 
     var errorDescription: String? {
         switch self {
-        case .unavailable: return "NumiAgent couldn’t access this collection. Unlock the device or free up space and try again."
-        case .invalidBackup: return "This file is damaged or uses an unsupported backup format."
-        case .wrongKey: return "The recovery key is incorrect or the file is damaged."
-        case .space: return "Free up some device storage and try restoring again."
-        case .tooLarge: return "This file is too large to open or export on this device."
-        case .missingPhoto: return "A photo could not be read. The collection has been kept."
+        case .unavailable: return String(localized: "NumiAgent couldn’t access this collection. Unlock the device or free up space and try again.")
+        case .invalidBackup: return String(localized: "This file is damaged or uses an unsupported backup format.")
+        case .wrongKey: return String(localized: "The recovery key is incorrect or the file is damaged.")
+        case .space: return String(localized: "Free up some device storage and try restoring again.")
+        case .tooLarge: return String(localized: "This file is too large to open or export on this device.")
+        case .missingPhoto: return String(localized: "A photo could not be read. The collection has been kept.")
         }
     }
 }

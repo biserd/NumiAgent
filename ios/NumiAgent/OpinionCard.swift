@@ -19,9 +19,9 @@ struct CardPrice: Equatable {
         let used = Set(valuation.used)
         if let range = valuation.range, used.count >= 3,
            let low = cardMoney(range.low, valuation.currency), range.high >= range.low {
-            label = demo ? "DEMO MARKET ESTIMATE" : "ESTIMATED MARKET RANGE"
+            label = demo ? String(localized: "DEMO MARKET ESTIMATE") : String(localized: "ESTIMATED MARKET RANGE")
             amount = low + " – " + range.high.formatted(.number.precision(.fractionLength(0...2)))
-            source = ["\(used.count) comparable sales incl. premium", valuation.asOf].compactMap { $0 }.joined(separator: " · ")
+            source = [String(localized: "\(used.count) comparable sales incl. premium"), valuation.asOf].compactMap { $0 }.joined(separator: " · ")
         } else {
             let sales = valuation.evidence.filter { sale in
                 (used.contains(sale.id) || (sale.match == "strong" &&
@@ -29,9 +29,9 @@ struct CardPrice: Equatable {
                     (valuation.asOf.map { sale.date <= $0 } ?? true)
             }
             guard let sale = sales.max(by: { $0.date < $1.date }), let price = cardMoney(sale.amount, sale.currency) else { return nil }
-            label = "COMPARABLE AUCTION SALE"
-            amount = price + (sale.basis == "hammer" ? " hammer" : " incl. premium")
-            source = [sale.house, sale.auction, "Lot " + sale.lot, sale.date, sale.grade ?? ""].filter { !$0.isBlank }.joined(separator: " · ")
+            label = String(localized: "COMPARABLE AUCTION SALE")
+            amount = price + (sale.basis == "hammer" ? " hammer" : String(localized: " incl. premium"))
+            source = [sale.house, sale.auction, String(localized: "Lot ") + sale.lot, sale.date, sale.grade ?? ""].filter { !$0.isBlank }.joined(separator: " · ")
         }
     }
 }
@@ -63,16 +63,16 @@ struct OpinionCardRecord {
         func measure(_ value: Double?, _ unit: String) -> String? {
             value.flatMap { $0 > 0 ? $0.formatted(.number.precision(.fractionLength(0...3))) + " " + unit : nil }
         }
-        let extra: [(String, String?)] = [("MINT", d?.mint), ("METAL", d?.metal),
-            ("WEIGHT", measure(d?.weightG, "g")), ("DIAMETER", measure(d?.diameterMm, "mm")),
-            ("SERIES", d?.series), ("SIGNATURES", d?.signatures), ("GRADE", item.grade),
-            ("CATALOG REF.", item.reference), ("MINT MARK", d?.mintMark), ("RULER", item.ruler),
-            ("VARIETY", d?.variant), ("DIE AXIS", d?.dieAxis.map { "\($0) h" })]
+        let extra: [(String, String?)] = [(String(localized: "MINT"), d?.mint), (String(localized: "METAL"), d?.metal),
+            (String(localized: "WEIGHT"), measure(d?.weightG, "g")), (String(localized: "DIAMETER"), measure(d?.diameterMm, "mm")),
+            (String(localized: "SERIES"), d?.series), ("SIGNATURES", d?.signatures), (String(localized: "GRADE"), item.grade),
+            (String(localized: "CATALOG REF."), item.reference), (String(localized: "MINT MARK"), d?.mintMark), ("RULER", item.ruler),
+            (String(localized: "VARIETY"), d?.variant), (String(localized: "DIE AXIS"), d?.dieAxis.map { "\($0) h" })]
         for (label, value) in extra {
             if let value, !value.isBlank { facts.append((label, value)) }
         }
-        addInscription(banknote ? "FACE" : "OBVERSE", d?.obverseLegend)
-        addInscription(banknote ? "BACK" : "REVERSE", d?.reverseLegend)
+        addInscription(banknote ? "FACE" : String(localized: "OBVERSE"), d?.obverseLegend)
+        addInscription(banknote ? "BACK" : String(localized: "REVERSE"), d?.reverseLegend)
         if let other = d?.inscriptions, !inscriptions.contains(where: { $0.1.caseInsensitiveCompare(other) == .orderedSame }) {
             addInscription("INSCRIPTION", other)
         }
@@ -81,12 +81,12 @@ struct OpinionCardRecord {
     }
 
     private init(title: String, issuer: String, denomination: String, year: String, banknote: Bool) {
-        self.title = title.isBlank ? (banknote ? "Unidentified banknote" : "Unidentified coin") : title
+        self.title = title.isBlank ? (banknote ? String(localized: "Unidentified banknote") : String(localized: "Unidentified coin")) : title
         self.issuer = issuer
         self.denomination = denomination
         self.year = year
         self.banknote = banknote
-        facts = [("ISSUER", issuer), ("DENOMINATION", denomination), ("DATE", year)].filter { !$0.1.isBlank }
+        facts = [(String(localized: "ISSUER"), issuer), (String(localized: "DENOMINATION"), denomination), ("DATE", year)].filter { !$0.1.isBlank }
     }
 
     private mutating func addInscription(_ label: String, _ text: String?) {
@@ -104,8 +104,8 @@ struct OpinionCardRecord {
 
     var questions: [String] {
         banknote
-            ? ["Which issue do you think this is?", "Do the signatures narrow down the series?", "Which catalog reference would you use?"]
-            : ["What points you toward this identification?", "Can you place the mint or variety?", "Which catalog reference would you use?"]
+            ? [String(localized: "Which issue do you think this is?"), String(localized: "Do the signatures narrow down the series?"), String(localized: "Which catalog reference would you use?")]
+            : [String(localized: "What points you toward this identification?"), String(localized: "Can you place the mint or variety?"), String(localized: "Which catalog reference would you use?")]
     }
 
     var factRows: [[(String, String)]] {
@@ -137,7 +137,7 @@ enum CardStyle: String, CaseIterable, Identifiable {
 
 enum CardPhotoError: LocalizedError {
     case unavailable
-    var errorDescription: String? { "A photo could not be opened. Reopen the piece and try again." }
+    var errorDescription: String? { String(localized: "A photo could not be opened. Reopen the piece and try again.") }
 }
 
 enum CardPhotos {
@@ -262,7 +262,7 @@ private struct OpinionCardFace: View {
                 .overlay { Rectangle().strokeBorder(style.accent.opacity(0.7), lineWidth: 0.8) }.padding(.bottom, 12)
         }
         if includePaid, let paid = record.paid {
-            Text("Purchase price · \(paid)").font(.system(size: 15, weight: .medium)).padding(.bottom, 10)
+            Text(String(localized: "Purchase price · \(paid)")).font(.system(size: 15, weight: .medium)).padding(.bottom, 10)
         }
     }
 
@@ -289,10 +289,10 @@ struct OpinionCardSheet: View {
     @State private var includePaid = false
 
     private var cardDescription: String {
-        var words = ["Tentative identification: \(record.title)", "\(photos.count) specimen photos"]
+        var words = [String(localized: "Tentative identification: \(record.title)"), String(localized: "\(photos.count) specimen photos")]
         words += (record.inscriptions + record.facts).map { $0.0 + " " + $0.1 }
         if let price = record.price { words += [price.label, price.amount, price.source] }
-        if includePaid, let paid = record.paid { words.append("Purchase price " + paid) }
+        if includePaid, let paid = record.paid { words.append(String(localized: "Purchase price ") + paid) }
         return (words + [question]).joined(separator: ". ")
     }
 
@@ -318,7 +318,7 @@ struct OpinionCardSheet: View {
                     }
                     if !photos.isEmpty {
                         Picker("Card style", selection: $style) {
-                            ForEach(CardStyle.allCases) { Text($0.rawValue).tag($0) }
+                            ForEach(CardStyle.allCases) { Text(LocalizedStringKey($0.rawValue)).tag($0) }
                         }.pickerStyle(.segmented)
                         Picker("Ask the collector", selection: $question) {
                             ForEach(record.questions, id: \.self) { Text($0).tag($0) }
@@ -342,7 +342,7 @@ struct OpinionCardSheet: View {
             }
             .safeAreaInset(edge: .bottom) {
                 if let preview, let data = shareData {
-                    ShareLink(item: CardFile(png: data), preview: SharePreview("NumiAgent second opinion", image: Image(uiImage: preview))) {
+                    ShareLink(item: CardFile(png: data), preview: SharePreview(String(localized: "NumiAgent second opinion"), image: Image(uiImage: preview))) {
                         Label("Share card", systemImage: "square.and.arrow.up")
                             .font(.headline).frame(maxWidth: 520).frame(minHeight: 36)
                     }.buttonStyle(.borderedProminent).padding(.horizontal).padding(.vertical, 6)
@@ -380,7 +380,7 @@ struct OpinionCardSheet: View {
         guard let image = renderer.uiImage, let png = image.pngData() else {
             preview = nil
             shareData = nil
-            error = "The card could not be rendered. Please try again."
+            error = String(localized: "The card could not be rendered. Please try again.")
             return
         }
         error = nil
@@ -429,7 +429,7 @@ private struct PersonalizedArtworkButton: View {
                 sourceImage: reference.map { Image(uiImage: $0) },
                 onCompletion: { url in
                     do { apply(try CardPhotos.image(data: Data(contentsOf: url))) }
-                    catch { self.error = "The generated frame could not be opened. You can try again." }
+                    catch { self.error = String(localized: "The generated frame could not be opened. You can try again.") }
                 })
         }
     }

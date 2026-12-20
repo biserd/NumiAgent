@@ -83,11 +83,11 @@ struct ImportSummary: Decodable, Identifiable {
     var reviewCount: Int { (suggestions ?? 0) + (manual ?? 0) + (failed ?? 0) }
     var requiresAttention: Bool { !isWaiting && reviewCount > 0 }
     var status: String {
-        if isWaiting { return "Waiting for photos" }
-        if isProcessing { return "Identification in progress" }
-        if requiresAttention { return reviewCount == 1 ? "1 item needs review" : "\(reviewCount) items need review" }
-        if let saved, saved > 0 { return "\(saved) added to your collection" }
-        return cancelled == 1 ? "Analysis canceled" : "Open photo review"
+        if isWaiting { return String(localized: "Waiting for photos") }
+        if isProcessing { return String(localized: "Identification in progress") }
+        if requiresAttention { return reviewCount == 1 ? String(localized: "1 item needs review") : String(localized: "\(reviewCount) items need review") }
+        if let saved, saved > 0 { return String(localized: "\(saved) added to your collection") }
+        return cancelled == 1 ? String(localized: "Analysis canceled") : String(localized: "Open photo review")
     }
 
     var statusIcon: String {
@@ -126,10 +126,10 @@ struct PhotoImport: Decodable {
             (!subjects.isEmpty && subjects.allSatisfy { $0.state == "manual" && $0.error == nil })
     }
 
-    static let demoAutomatic = PhotoImport(label: "Example photo batch", cancelled: 0, analyze: 1, photos: [
+    static let demoAutomatic = PhotoImport(label: String(localized: "Example photo batch"), cancelled: 0, analyze: 1, photos: [
         .init(id: "demo-photo-1", state: "saved", candidates: [], error: nil,
-              record: .init(id: "demo-3", title: "Bank of Canada one-dollar note", type: "banknote",
-                            year: "1935", issuer: "Bank of Canada", denomination: "1 dollar")),
+              record: .init(id: "demo-3", title: String(localized: "Bank of Canada one-dollar note"), type: "banknote",
+                            year: "1935", issuer: "Bank of Canada", denomination: String(localized: "1 dollar"))),
         .init(id: "demo-photo-2", state: "review", candidates: [
             .init(type: "coin", title: "Jefferson nickel", ruler: nil, issuer: "United States",
                   denomination: "5 cents", year: nil, reference: nil, notes: nil, details: nil, confidence: 0.6, crop: nil)
@@ -159,14 +159,14 @@ struct ImportedPhoto: Decodable, Identifiable {
     var canCatalog: Bool { ["review", "manual", "failed"].contains(state) }
     var statusLabel: String {
         switch state {
-        case "queued": return "Waiting to identify"
-        case "running": return scan?.stage == "references" ? "Checking references" : "Reading photos"
-        case "uploading": return "Uploading"
-        case "review": return candidates.isEmpty && scan?.leads.isEmpty != false ? "Needs another look" : "Review possible matches"
-        case "manual": return "Awaiting identification"
-        case "failed": return "Identification couldn’t finish"
-        case "saved": return record == nil ? "Cataloged previously" : "In your collection"
-        case "cancelled": return "Canceled"
+        case "queued": return String(localized: "Waiting to identify")
+        case "running": return scan?.stage == "references" ? String(localized: "Checking references") : String(localized: "Reading photos")
+        case "uploading": return String(localized: "Uploading")
+        case "review": return candidates.isEmpty && scan?.leads.isEmpty != false ? String(localized: "Needs another look") : String(localized: "Review possible matches")
+        case "manual": return String(localized: "Awaiting identification")
+        case "failed": return String(localized: "Identification couldn’t finish")
+        case "saved": return record == nil ? String(localized: "Cataloged previously") : String(localized: "In your collection")
+        case "cancelled": return String(localized: "Canceled")
         default: return state.capitalized
         }
     }

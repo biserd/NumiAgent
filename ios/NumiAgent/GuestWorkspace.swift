@@ -224,7 +224,7 @@ struct GuestWorkspace: View {
             if geometry.size.width >= 1020 && !textSize.isAccessibilitySize {
                 NavigationSplitView {
                     List(Area.allCases, selection: Binding<Area?>(get: { area }, set: { if let value = $0 { area = value } })) { item in
-                        NavigationLink(value: item) { Label(item.rawValue, systemImage: item.symbol) }
+                        NavigationLink(value: item) { Label(LocalizedStringKey(item.rawValue), systemImage: item.symbol) }
                     }
                     .navigationTitle("NumiAgent").listStyle(.sidebar)
                     .navigationSplitViewColumnWidth(min: 160, ideal: 180, max: 240)
@@ -236,7 +236,7 @@ struct GuestWorkspace: View {
                 NavigationSplitView {
                     index(sidebar: true).safeAreaInset(edge: .top) {
                         Picker("Workspace", selection: $area) {
-                            ForEach(Area.allCases) { item in Text(item.rawValue).tag(item) }
+                            ForEach(Area.allCases) { item in Text(LocalizedStringKey(item.rawValue)).tag(item) }
                         }.pickerStyle(.segmented).padding(.horizontal)
                     }
                 } detail: { NavigationStack { destination } }
@@ -273,13 +273,13 @@ struct GuestWorkspace: View {
                     do {
                         let image = try await loadCaptureImage(pick)
                         guard store.activeID == collectionID else {
-                            store.error = "Import stopped when you switched collections. Accepted photos are saved in the original collection."
+                            store.error = String(localized: "Import stopped when you switched collections. Accepted photos are saved in the original collection.")
                             return
                         }
                         try store.importDraft(CaptureDraftStore.jpeg(image))
                     } catch { failures += 1 }
                 }
-                if failures > 0 { store.error = "\(failures) photos could not be imported. The others are saved as drafts." }
+                if failures > 0 { store.error = String(localized: "\(failures) photos could not be imported. The others are saved as drafts.") }
             }
         }
         .sheet(item: $editor, onDismiss: { firstCameraID = nil; firstImportID = nil }) { item in
@@ -298,7 +298,7 @@ struct GuestWorkspace: View {
         .onChange(of: search) { _, _ in revealedPiece = nil }
         .onChange(of: filter) { _, _ in revealedPiece = nil }
         .onChange(of: store.activeID) { _, _ in revealedPiece = nil; deleteTarget = nil }
-        .confirmPieceDeletion($deleteTarget, title: { $0.displayTitle }, message: "This removes the piece from the collection on this device.") { piece in
+        .confirmPieceDeletion($deleteTarget, title: { $0.displayTitle }, message: String(localized: "This removes the piece from the collection on this device.")) { piece in
             act {
                 try store.delete(piece.id)
                 if selected == piece.id { selected = nil }
@@ -321,12 +321,12 @@ struct GuestWorkspace: View {
             }
             Section("Items") {
                 Picker("Show", selection: $filter) {
-                    ForEach(GuestFilter.allCases) { option in Text(option.rawValue).tag(option) }
+                    ForEach(GuestFilter.allCases) { option in Text(LocalizedStringKey(option.rawValue)).tag(option) }
                 }
                 if filtered.isEmpty {
-                    ContentUnavailableView(search.isEmpty ? "No pieces yet" : "No matches",
+                    ContentUnavailableView(search.isEmpty ? String(localized: "No pieces yet") : String(localized: "No matches"),
                                            systemImage: "square.grid.2x2",
-                                           description: Text(search.isEmpty ? "Scan or enter a piece to get started." : "Try another search or filter."))
+                                           description: Text(search.isEmpty ? String(localized: "Scan or enter a piece to get started.") : String(localized: "Try another search or filter.")))
                 }
                 if !sidebar && !listView {
                     cabinetGallery
@@ -357,12 +357,12 @@ struct GuestWorkspace: View {
         .safeAreaInset(edge: .bottom) {
             if !sidebar { scanAction.padding(.horizontal, 16).padding(.vertical, 6).background(CollectorDesign.background) }
         }
-        .navigationTitle(store.active?.name ?? "My collection")
+        .navigationTitle(store.active?.name ?? String(localized: "My collection"))
         .scrollDismissesKeyboard(.interactively)
         .toolbar {
             ToolbarItem(placement: .topBarLeading) {
                 Menu("Collection menu", systemImage: "ellipsis.circle") {
-                    Button(listView ? "Show gallery" : "Show list", systemImage: listView ? "square.grid.2x2" : "list.bullet") {
+                    Button(listView ? String(localized: "Show gallery") : String(localized: "Show list"), systemImage: listView ? "square.grid.2x2" : "list.bullet") {
                         listView.toggle()
                     }
                     if store.collections.count > 1 {
@@ -425,7 +425,7 @@ struct GuestWorkspace: View {
         Button {
             if let draft = resumableDraft { open(draft) } else { start() }
         } label: {
-            Label(resumableDraft == nil ? "Scan a piece" : "Continue scanning", systemImage: "camera")
+            Label(resumableDraft == nil ? String(localized: "Scan a piece") : String(localized: "Continue scanning"), systemImage: "camera")
                 .font(.headline).frame(maxWidth: .infinity, minHeight: 44)
         }.buttonStyle(.borderedProminent).foregroundStyle(CollectorDesign.onTint).keyboardShortcut("n", modifiers: .command)
             .accessibilityIdentifier("cabinet-scan")
@@ -438,7 +438,7 @@ struct GuestWorkspace: View {
                 Section("Unfinished pieces") {
                     ForEach(drafts) { piece in
                         Button { open(piece.id) } label: {
-                            Label(piece.title.isEmpty ? "Piece \(draftNumber(piece.id))" : piece.title, systemImage: "tray")
+                            Label(piece.title.isEmpty ? String(localized: "Piece \(draftNumber(piece.id))") : piece.title, systemImage: "tray")
                         }
                     }
                 }
@@ -462,7 +462,7 @@ struct GuestWorkspace: View {
                 Button("Export spreadsheet", systemImage: "tablecells") { menu = .csv }
             }
             Section {
-                Button(accountTitle ?? "Sign in with email", systemImage: "person.crop.circle", action: openAccount)
+                Button(accountTitle ?? String(localized: "Sign in with email"), systemImage: "person.crop.circle", action: openAccount)
             } footer: { Text("Your account collection is separate. Pieces saved on this device stay here when you sign in.") }
             VisitFeedback(api: api)
         }.navigationTitle("Settings").scrollContentBackground(.hidden).background(CollectorDesign.background)
@@ -539,8 +539,8 @@ private struct CabinetSearchBar: UIViewRepresentable {
     func makeUIView(context: Context) -> UISearchBar {
         let bar = UISearchBar()
         bar.searchBarStyle = .minimal
-        bar.placeholder = "Name, year or inscription"
-        bar.searchTextField.accessibilityLabel = "Search collection"
+        bar.placeholder = String(localized: "Name, year or inscription")
+        bar.searchTextField.accessibilityLabel = String(localized: "Search collection")
         bar.searchTextField.adjustsFontForContentSizeCategory = true
         bar.searchTextField.font = .preferredFont(forTextStyle: .body)
         bar.autocapitalizationType = .none
@@ -663,7 +663,7 @@ private struct GuestPieceScreen: View {
                     VStack(alignment: .leading, spacing: 16) {
                         VStack(alignment: .leading, spacing: 4) {
                             Label("On this device", systemImage: "lock").font(.caption.bold()).foregroundStyle(CollectorDesign.tint)
-                            Text(isDraft ? "Scan a piece" : piece.displayTitle)
+                            Text(isDraft ? String(localized: "Scan a piece") : piece.displayTitle)
                                 .font(.largeTitle.bold()).accessibilityAddTraits(.isHeader)
                             if isDraft { Text("Coins and banknotes").foregroundStyle(CollectorDesign.muted) }
                             else {
@@ -696,7 +696,7 @@ private struct GuestPieceScreen: View {
                 .background(CollectorDesign.background)
                 .accessibilityIdentifier("guest-record-scroll")
                 .scrollDismissesKeyboard(.interactively)
-                .navigationTitle(isDraft ? draftTitle : editingRecord ? "Edit record" : "Specimen")
+                .navigationTitle(isDraft ? draftTitle : editingRecord ? String(localized: "Edit record") : String(localized: "Specimen"))
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
                     ToolbarItem(placement: .topBarTrailing) {
@@ -714,14 +714,14 @@ private struct GuestPieceScreen: View {
                                 }
                             }
                             if isDraft { Button("Save for later", systemImage: "tray") { done() } }
-                            Button(isDraft ? "Delete draft" : "Delete piece", systemImage: "trash", role: .destructive) { askDelete = true }
+                            Button(isDraft ? String(localized: "Delete draft") : String(localized: "Delete piece"), systemImage: "trash", role: .destructive) { askDelete = true }
                         }
                     }
                 }
                 .safeAreaInset(edge: .bottom, spacing: 0) {
                     if isDraft { saveBar(piece) }
                     else if editingRecord {
-                        scanButton("Done editing", icon: "checkmark", prominent: true) {
+                        scanButton(String(localized: "Done editing"), icon: "checkmark", prominent: true) {
                             editingRecord = false
                         }.padding().background(CollectorDesign.surface)
                     }
@@ -756,7 +756,7 @@ private struct GuestPieceScreen: View {
                         try store.putPhoto(CaptureDraftStore.jpeg(photo), piece: id, side: side)
                     } catch { failed += 1 }
                 }
-                if failed > 0 { store.error = "\(failed) photos could not be imported. Accepted photos are saved." }
+                if failed > 0 { store.error = String(localized: "\(failed) photos could not be imported. Accepted photos are saved.") }
             }
         }
         .fullScreenCover(isPresented: $camera) {
@@ -789,7 +789,7 @@ private struct GuestPieceScreen: View {
                 }
             }
         }
-        .confirmationDialog(isDraft ? "Delete this draft?" : "Delete this piece?", isPresented: $askDelete, titleVisibility: .visible) {
+        .confirmationDialog(isDraft ? String(localized: "Delete this draft?") : String(localized: "Delete this piece?"), isPresented: $askDelete, titleVisibility: .visible) {
             Button("Delete", role: .destructive) { act { try store.delete(id); done() } }
         }
         .confirmationDialog("Add this draft photo to the piece?", isPresented: Binding(
@@ -808,7 +808,7 @@ private struct GuestPieceScreen: View {
         let saved = store.active?.pieces.count ?? 0
         let drafts = store.active?.drafts ?? []
         let current = drafts.firstIndex { $0.id == id } ?? 0
-        return "Piece \(saved + current + 1) of \(saved + drafts.count)"
+        return String(localized: "Piece \(saved + current + 1) of \(saved + drafts.count)")
     }
 
     private func nextSide(_ piece: GuestPiece) -> GuestSide? {
@@ -820,7 +820,7 @@ private struct GuestPieceScreen: View {
     @ViewBuilder private func onlineSearch(_ piece: GuestPiece) -> some View {
         if !piece.photos.isEmpty && !lookingOnline && !onlineCompleted && piece.recognition?.likely != true {
             let retry = piece.onlineJob != nil || onlineError != nil
-            let photoDescription = piece.photos.count == 1 ? "the photo shown" : "both photos shown"
+            let photoDescription = piece.photos.count == 1 ? String(localized: "the photo shown") : String(localized: "both photos shown")
             VStack(alignment: .leading, spacing: 8) {
                 HStack(spacing: 8) {
                     ForEach(GuestSide.allCases) { side in
@@ -830,9 +830,9 @@ private struct GuestPieceScreen: View {
                         }
                     }
                 }.accessibilityHidden(true)
-                Text("This sends \(photoDescription) to NumiAgent for processing by Cloudflare Workers AI. Notes and private details stay on this device.")
+                Text(String(localized: "This sends \(photoDescription) to NumiAgent for processing by Cloudflare Workers AI. Notes and private details stay on this device."))
                     .font(.footnote).foregroundStyle(.secondary).accessibilityIdentifier("guest-online-disclosure")
-                scanButton(retry ? "Retry online search" : "Search online", icon: "magnifyingglass", prominent: true) {
+                scanButton(retry ? String(localized: "Retry online search") : String(localized: "Search online"), icon: "magnifyingglass", prominent: true) {
                     Task { await searchOnline() }
                 }.accessibilityIdentifier("guest-search-online").disabled(busy)
             }
@@ -840,7 +840,7 @@ private struct GuestPieceScreen: View {
     }
 
     private var comparableSalesButton: some View {
-        scanButton("Find comparable sales", icon: "chart.bar") { salesPresented = true }
+        scanButton(String(localized: "Find comparable sales"), icon: "chart.bar") { salesPresented = true }
             .accessibilityIdentifier("guest-comparable-sales")
     }
 
@@ -857,9 +857,9 @@ private struct GuestPieceScreen: View {
                             Image(systemName: "plus.magnifyingglass").padding(10)
                                 .background(CollectorDesign.surface, in: .circle).padding(8)
                         }.clipShape(.rect(cornerRadius: 12))
-                }.buttonStyle(.plain).accessibilityLabel("Zoom photo \(photoNumber(side))")
+                }.buttonStyle(.plain).accessibilityLabel(String(localized: "Zoom photo \(photoNumber(side))"))
                 HStack {
-                    Text("Photo \((available.firstIndex(of: side) ?? 0) + 1) of \(available.count)")
+                    Text(String(localized: "Photo \((available.firstIndex(of: side) ?? 0) + 1) of \(available.count)"))
                         .font(.caption.bold()).foregroundStyle(CollectorDesign.muted)
                     Spacer()
                     if let other = available.first(where: { $0 != side }) {
@@ -869,25 +869,25 @@ private struct GuestPieceScreen: View {
                 }
             }
             let confirmed = piece.status == .confirmed
-            Label(confirmed ? "Confirmed" : piece.title.isBlank ? "Needs review" : "Tentative identification",
+            Label(confirmed ? String(localized: "Confirmed") : piece.title.isBlank ? String(localized: "Needs review") : String(localized: "Tentative identification"),
                   systemImage: confirmed ? "checkmark.circle" : "magnifyingglass")
                 .font(.subheadline.bold()).padding(10)
                 .background(confirmed ? CollectorDesign.highlight : CollectorDesign.warning, in: .capsule)
             VStack(alignment: .leading, spacing: 10) {
-                fact("Piece type", piece.type == "coin" ? "Coin" : "Banknote")
-                if !piece.denomination.isBlank { fact("Denomination", piece.denomination) }
+                fact(String(localized: "Piece type"), piece.type == "coin" ? String(localized: "Coin") : String(localized: "Banknote"))
+                if !piece.denomination.isBlank { fact(String(localized: "Denomination"), piece.denomination) }
                 if let inscription = piece.inscription, !inscription.isBlank {
-                    fact("Inscription", inscription)
+                    fact(String(localized: "Inscription"), inscription)
                 }
                 if let reference = piece.reference { Link("Saved reference", destination: reference) }
             }.padding().background(CollectorDesign.surface, in: .rect(cornerRadius: 12))
             if !available.isEmpty {
-                scanButton("Ask for a second opinion", icon: "square.and.arrow.up") { cardPresented = true }
+                scanButton(String(localized: "Ask for a second opinion"), icon: "square.and.arrow.up") { cardPresented = true }
             }
-            scanButton("Edit record", icon: "square.and.pencil") { editingRecord = true }
+            scanButton(String(localized: "Edit record"), icon: "square.and.pencil") { editingRecord = true }
                 .accessibilityIdentifier("cabinet-edit-record")
             if lookingOnline { ProgressView("Searching online…") }
-            if let onlineError { CollectorNotice(title: "Online search", message: onlineError, icon: "info.circle", warning: true) }
+            if let onlineError { CollectorNotice(title: String(localized: "Online search"), message: onlineError, icon: "info.circle", warning: true) }
             onlineSearch(piece)
         }.frame(maxWidth: 760, alignment: .leading)
     }
@@ -906,8 +906,8 @@ private struct GuestPieceScreen: View {
             HStack {
                 Text("Photos").font(.headline).accessibilityAddTraits(.isHeader)
                 Spacer()
-                Text("\(piece.photos.count) of 2").font(.subheadline).foregroundStyle(.secondary)
-                    .accessibilityLabel("\(piece.photos.count) of 2 photos")
+                Text(String(localized: "\(piece.photos.count) of 2")).font(.subheadline).foregroundStyle(.secondary)
+                    .accessibilityLabel(String(localized: "\(piece.photos.count) of 2 photos"))
             }
             VStack(alignment: .leading, spacing: 12) {
                 if !piece.photos.isEmpty {
@@ -923,13 +923,13 @@ private struct GuestPieceScreen: View {
                                                 .background(CollectorDesign.surface, in: .circle).padding(5)
                                         }
                                         .contentShape(Rectangle())
-                                }.buttonStyle(.plain).accessibilityLabel("Zoom photo \(photoNumber(side))")
+                                }.buttonStyle(.plain).accessibilityLabel(String(localized: "Zoom photo \(photoNumber(side))"))
                             }
                         }
                     }
                 }
                 if let side = nextSide(piece) {
-                    Text(piece.photos.isEmpty ? "Add one or both sides in any order." : "Add the other side to improve your match.")
+                    Text(piece.photos.isEmpty ? String(localized: "Add one or both sides in any order.") : String(localized: "Add the other side to improve your match."))
                         .font(.subheadline).foregroundStyle(.secondary)
                     ViewThatFits(in: .horizontal) {
                         HStack(spacing: 8) { photoActions(side, isEmpty: piece.photos.isEmpty) }
@@ -937,7 +937,7 @@ private struct GuestPieceScreen: View {
                     }
                     #if DEBUG
                     if ProcessInfo.processInfo.arguments.contains("--guest-photo-fixtures"), let image = UIImage(named: "DemoNickel") {
-                        scanButton("Add sample photo", icon: "photo") {
+                        scanButton(String(localized: "Add sample photo"), icon: "photo") {
                             act { try store.putPhoto(CaptureDraftStore.jpeg(image), piece: id, side: side) }
                         }
                     }
@@ -950,9 +950,9 @@ private struct GuestPieceScreen: View {
                     Menu {
                         ForEach(GuestSide.allCases) { side in
                             if piece.photos[side] != nil {
-                                Button("Retake photo \(photoNumber(side))", systemImage: "camera") { take(side) }
+                                Button(String(localized: "Retake photo \(photoNumber(side))"), systemImage: "camera") { take(side) }
                                     .disabled(!UIImagePickerController.isSourceTypeAvailable(.camera))
-                                Button("Remove photo \(photoNumber(side))", role: .destructive) { act { try store.removePhoto(side, from: id) } }
+                                Button(String(localized: "Remove photo \(photoNumber(side))"), role: .destructive) { act { try store.removePhoto(side, from: id) } }
                             }
                         }
                         if isDraft, piece.photos.count == 1 {
@@ -965,7 +965,7 @@ private struct GuestPieceScreen: View {
                                 Menu("Pair a photo from another draft") {
                                     ForEach(candidates) { other in
                                         let position = (store.active?.drafts.firstIndex { $0.id == other.id } ?? 0) + 1
-                                        Button("Draft \(position)") { pendingPair = other }
+                                        Button(String(localized: "Draft \(position)")) { pendingPair = other }
                                     }
                                 }
                             }
@@ -983,37 +983,37 @@ private struct GuestPieceScreen: View {
 
     @ViewBuilder
     private func photoActions(_ side: GuestSide, isEmpty: Bool) -> some View {
-        scanButton("Take photo", icon: "camera", prominent: isEmpty) { take(side) }
+        scanButton(String(localized: "Take photo"), icon: "camera", prominent: isEmpty) { take(side) }
             .disabled(!UIImagePickerController.isSourceTypeAvailable(.camera))
-        scanButton("Import photos", icon: "photo.on.rectangle") { photoPicker = true }
+        scanButton(String(localized: "Import photos"), icon: "photo.on.rectangle") { photoPicker = true }
     }
 
     private func recordSection(_ piece: GuestPiece) -> some View {
         VStack(alignment: .leading, spacing: 12) {
             if piece.photos.isEmpty {
-                CollectorNotice(title: "Identification starts automatically", message: "Add a photo to scan this piece on your device.", icon: "text.viewfinder")
+                CollectorNotice(title: String(localized: "Identification starts automatically"), message: String(localized: "Add a photo to scan this piece on your device."), icon: "text.viewfinder")
             } else if lookingOnline {
                 ProgressView("Searching online…").padding(12)
             } else if !busy, piece.recognition == nil && recognitionError == nil {
                 ProgressView("Reading photos…").padding(12)
             } else if let onlineError {
-                CollectorNotice(title: "Online search", message: onlineError, icon: "exclamationmark.circle", warning: true)
+                CollectorNotice(title: String(localized: "Online search"), message: onlineError, icon: "exclamationmark.circle", warning: true)
             } else if let recognitionError {
-                CollectorNotice(title: "Needs review", message: recognitionError, icon: "exclamationmark.circle", warning: true)
+                CollectorNotice(title: String(localized: "Needs review"), message: recognitionError, icon: "exclamationmark.circle", warning: true)
             } else if piece.recognition?.likely == true || selectedMatch {
-                CollectorNotice(title: selectedMatch ? "Match selected" : "Likely match",
-                                message: "Review the filled details before saving.", icon: "checkmark.circle")
+                CollectorNotice(title: selectedMatch ? String(localized: "Match selected") : String(localized: "Likely match"),
+                                message: String(localized: "Review the filled details before saving."), icon: "checkmark.circle")
             } else if let result = piece.recognition, !result.suggestions.isEmpty {
-                CollectorNotice(title: "Possible match", message: "Review the details the matches share. Choose a suggestion to use its full identification.",
+                CollectorNotice(title: String(localized: "Possible match"), message: String(localized: "Review the details the matches share. Choose a suggestion to use its full identification."),
                                 icon: "magnifyingglass", warning: true)
             } else if !busy {
-                CollectorNotice(title: "Needs review", message: "Review the details the scan could read. Leave uncertain fields blank.",
+                CollectorNotice(title: String(localized: "Needs review"), message: String(localized: "Review the details the scan could read. Leave uncertain fields blank."),
                                 icon: "info.circle", warning: true)
             }
             onlineSearch(piece)
             details(piece)
             if let result = piece.recognition, !result.suggestions.isEmpty, !result.likely {
-                scanButton(showAlternatives ? "Hide possible matches" : "See possible matches",
+                scanButton(showAlternatives ? String(localized: "Hide possible matches") : String(localized: "See possible matches"),
                            icon: showAlternatives ? "chevron.up" : "chevron.down") { showAlternatives.toggle() }
                 if showAlternatives {
                     VStack(alignment: .leading, spacing: 12) {
@@ -1023,7 +1023,7 @@ private struct GuestPieceScreen: View {
                                 if !suggestion.evidence.isEmpty {
                                     Text(suggestion.evidence.joined(separator: " · ")).font(.footnote).foregroundStyle(.secondary)
                                 }
-                                scanButton("Use match", icon: "checkmark") { apply(suggestion) }
+                                scanButton(String(localized: "Use match"), icon: "checkmark") { apply(suggestion) }
                                 if let reference = suggestion.reference { Link("View reference", destination: reference).font(.footnote) }
                             }
                         }
@@ -1046,16 +1046,16 @@ private struct GuestPieceScreen: View {
                 Text("Editable").font(.caption).foregroundStyle(.secondary)
             }
             if piece.hasIdentifiedType {
-                LabeledContent("Piece type", value: piece.type == "coin" ? "Coin" : "Banknote")
+                LabeledContent("Piece type", value: piece.type == "coin" ? String(localized: "Coin") : String(localized: "Banknote"))
                     .accessibilityIdentifier("identified-piece-type")
             } else {
                 Picker("Type", selection: field(.type)) { Text("Coin").tag("coin"); Text("Banknote").tag("banknote") }
                     .pickerStyle(.segmented)
             }
-            detailRow("Name", field: .title)
-            detailRow("Issuer or country", field: .issuer)
-            detailRow("Denomination", field: .denomination)
-            detailRow("Year", field: .year)
+            detailRow(String(localized: "Name"), field: .title)
+            detailRow(String(localized: "Issuer or country"), field: .issuer)
+            detailRow(String(localized: "Denomination"), field: .denomination)
+            detailRow(String(localized: "Year"), field: .year)
             DisclosureGroup("Inscription") {
                 TextField("Inscription on the piece", text: Binding(
                     get: { store.piece(id)?.inscription ?? "" },
@@ -1100,10 +1100,10 @@ private struct GuestPieceScreen: View {
     private func saveBar(_ piece: GuestPiece) -> some View {
         let confirmed = canConfirm(piece)
         return VStack(spacing: 4) {
-            scanButton(confirmed ? "Save to collection" : "Save for review", icon: "checkmark",
+            scanButton(confirmed ? String(localized: "Save to collection") : String(localized: "Save for review"), icon: "checkmark",
                        prominent: confirmed) { save(confirmed ? .confirmed : .unidentified) }
                 .accessibilityIdentifier("guest-save-record").disabled(busy || lookingOnline)
-            Text(confirmed ? "You can edit this record later." : "Keep this piece even if the match is uncertain.")
+            Text(confirmed ? String(localized: "You can edit this record later.") : String(localized: "Keep this piece even if the match is uncertain."))
                 .font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.center)
         }.padding(.horizontal, 20).padding(.vertical, 9).frame(maxWidth: 1040).frame(maxWidth: .infinity)
             .background(CollectorDesign.surface)
@@ -1126,7 +1126,7 @@ private struct GuestPieceScreen: View {
         Task {
             let allowed = await AVCaptureDevice.requestAccess(for: .video)
             if allowed { camera = true }
-            else { store.error = "Camera access is off. You can still import a photo or enter details." }
+            else { store.error = String(localized: "Camera access is off. You can still import a photo or enter details.") }
         }
     }
 
@@ -1154,7 +1154,7 @@ private struct GuestPieceScreen: View {
             }
             if !result.suggestions.isEmpty { FirstVisit.record(match: true) }
         } catch {
-            if !Task.isCancelled { recognitionError = "Couldn’t read these photos. You can still enter details." }
+            if !Task.isCancelled { recognitionError = String(localized: "Couldn’t read these photos. You can still enter details.") }
         }
     }
 
@@ -1197,10 +1197,10 @@ private struct GuestPieceScreen: View {
                 onlineCompleted = true
                 if !result.recognition.suggestions.isEmpty { FirstVisit.record(match: true) }
                 if result.recognition.suggestions.isEmpty {
-                    onlineError = "No online matches found. You can still use the local suggestions or enter details yourself."
+                    onlineError = String(localized: "No online matches found. You can still use the local suggestions or enter details yourself.")
                 }
             } else {
-                onlineError = "Search is still processing. Retry to pick up the result."
+                onlineError = String(localized: "Search is still processing. Retry to pick up the result.")
             }
         } catch let error as NumiError {
             switch error {
@@ -1210,13 +1210,13 @@ private struct GuestPieceScreen: View {
             }
             onlineError = error.localizedDescription
         } catch {
-            onlineError = "Online search couldn’t finish. Your photos and edits are saved. Try again when connected."
+            onlineError = String(localized: "Online search couldn’t finish. Your photos and edits are saved. Try again when connected.")
         }
     }
 
     private func apply(_ suggestion: LocalSuggestion) {
         guard let current = store.piece(id), !current.hasIdentifiedType || current.type == suggestion.type else {
-            store.error = "Choose a match with the same piece type."
+            store.error = String(localized: "Choose a match with the same piece type.")
             return
         }
         act {
@@ -1256,7 +1256,7 @@ private struct GuestPhotoReader: View {
         let sides = GuestSide.allCases.filter { piece.photos[$0] != nil }
         if let id = piece.photos[side], let image = UIImage(contentsOfFile: store.photoURL(id).path) {
             let other = sides.first { $0 != side }
-            PiecePhotoViewer(photo: image, title: "Photo \((sides.firstIndex(of: side) ?? 0) + 1) of \(sides.count)",
+            PiecePhotoViewer(photo: image, title: String(localized: "Photo \((sides.firstIndex(of: side) ?? 0) + 1) of \(sides.count)"),
                              changeSide: other.map { next in { side = next } })
                 .id(id)
         } else {
@@ -1273,7 +1273,7 @@ private struct PhotoReaderCloseButton: View {
 
 struct PiecePhotoViewer: View {
     let photo: UIImage
-    var title = "Photo"
+    var title = String(localized: "Photo")
     var changeSide: (() -> Void)?
     @Environment(\.dismiss) private var dismiss
     @State private var factor: CGFloat = 1
@@ -1352,9 +1352,9 @@ private final class PhotoViewport: UIView {
         addGestureRecognizer(tap)
         isAccessibilityElement = true
         accessibilityIdentifier = "photo-zoom-surface"
-        accessibilityLabel = "Specimen photo"
+        accessibilityLabel = String(localized: "Specimen photo")
         accessibilityTraits = [.image, .adjustable]
-        accessibilityValue = "100 percent"
+        accessibilityValue = String(localized: "100 percent")
     }
 
     required init?(coder: NSCoder) { nil }
@@ -1384,7 +1384,7 @@ private final class PhotoViewport: UIView {
         scale = next
         positionPicture()
         if next != previous {
-            accessibilityValue = "\(Int((next * 100).rounded())) percent"
+            accessibilityValue = String(localized: "\(Int((next * 100).rounded())) percent")
             changed(next)
         }
     }
@@ -1462,7 +1462,7 @@ private struct OfflineCatalogPicker: View {
                     } label: {
                         VStack(alignment: .leading, spacing: 4) {
                             Text(result.title)
-                            Text(result.type == "coin" ? "Coin" : "Banknote")
+                            Text(result.type == "coin" ? String(localized: "Coin") : String(localized: "Banknote"))
                                 .font(.caption).foregroundStyle(.secondary)
                         }
                     }
@@ -1492,9 +1492,9 @@ private struct OfflineCatalogPicker: View {
 
     private static var credits: String {
         guard let url = Bundle.main.url(forResource: "Credits", withExtension: "txt", subdirectory: "OfflineCatalog") else {
-            return "Catalog sources are unavailable."
+            return String(localized: "Catalog sources are unavailable.")
         }
-        return (try? String(contentsOf: url, encoding: .utf8)) ?? "Catalog sources are unavailable."
+        return (try? String(contentsOf: url, encoding: .utf8)) ?? String(localized: "Catalog sources are unavailable.")
     }
 }
 

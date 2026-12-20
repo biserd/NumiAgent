@@ -54,7 +54,7 @@ struct AddItemActions: View {
                         choose(true)
                     } label: {
                         VStack(alignment: .leading, spacing: 4) {
-                            Label(hasDraft ? "Resume photo draft" : "Add photos", systemImage: "camera").font(.headline)
+                            Label(hasDraft ? String(localized: "Resume photo draft") : String(localized: "Add photos"), systemImage: "camera").font(.headline)
                             Text("Use the front, back and detail views of one coin or banknote.")
                                 .font(.subheadline).foregroundStyle(.secondary)
                         }
@@ -245,7 +245,7 @@ struct NumiAgentApp: App {
 
     private func localWorkspace(account: Account?) -> some View {
         GuestWorkspace(store: guest, api: session.api,
-                       accountTitle: account.map { _ in "Open account collection" },
+                       accountTitle: account.map { _ in String(localized: "Open account collection") },
                        openAccount: {
                            if account != nil { session.showingLocal = false }
                            else { signInSheet = true }
@@ -279,10 +279,10 @@ enum CollectorTab: Hashable, CaseIterable, Identifiable {
     var id: Self { self }
     var title: String {
         switch self {
-        case .collection: return "Collection"
-        case .capture: return "Scan"
-        case .checklists: return "Checklists"
-        case .settings: return "Settings"
+        case .collection: return String(localized: "Collection")
+        case .capture: return String(localized: "Scan")
+        case .checklists: return String(localized: "Checklists")
+        case .settings: return String(localized: "Settings")
         }
     }
     var icon: String {
@@ -406,7 +406,7 @@ private struct SignInScreen: View {
             Button {
                 Task { await requestLink() }
             } label: {
-                Label(busy ? "Please wait…" : "Send sign-in link", systemImage: "envelope.fill")
+                Label(busy ? String(localized: "Please wait…") : String(localized: "Send sign-in link"), systemImage: "envelope.fill")
                     .frame(maxWidth: .infinity, minHeight: 32)
             }
             .buttonStyle(.borderedProminent)
@@ -443,12 +443,12 @@ private struct SignInScreen: View {
             Image(systemName: "envelope").font(.largeTitle).foregroundStyle(.tint)
             Text("Check your email").font(.largeTitle.bold()).accessibilityAddTraits(.isHeader)
                 .accessibilityFocused($inboxFocused)
-            Text("We sent a sign-in link to \(address). Open it on this device within 10 minutes.")
+            Text(String(localized: "We sent a sign-in link to \(address). Open it on this device within 10 minutes."))
             Button {
                 // The standard Mail URL opens the app when it is available.
                 guard let mail = URL(string: "message://") else { return }
                 openURL(mail) { accepted in
-                    if !accepted { error = "Open your email app to find the sign-in link, then return here." }
+                    if !accepted { error = String(localized: "Open your email app to find the sign-in link, then return here.") }
                 }
             } label: {
                 Label("Open email", systemImage: "envelope").frame(maxWidth: .infinity, minHeight: 32)
@@ -456,8 +456,8 @@ private struct SignInScreen: View {
             .buttonStyle(.borderedProminent)
             Button("Paste sign-in link") { showLinkEntry.toggle() }.buttonStyle(.bordered)
             if showLinkEntry { pasteLink }
-            CollectorNotice(title: "Didn’t get the email?",
-                            message: "Check spam or send a new link.", icon: "envelope.badge")
+            CollectorNotice(title: String(localized: "Didn’t get the email?"),
+                            message: String(localized: "Check spam or send a new link."), icon: "envelope.badge")
             Button("Resend link") { Task { await requestLink() } }.disabled(busy)
             Button("Change email address") {
                 requestedAddress = nil
@@ -489,7 +489,7 @@ private struct SignInScreen: View {
         let address = requestedAddress ?? email.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !busy else { return }
         guard address.contains("@"), address.count <= 250 else {
-            error = "Enter a valid email address."
+            error = String(localized: "Enter a valid email address.")
             emailFocused = true
             return
         }
@@ -499,7 +499,7 @@ private struct SignInScreen: View {
         defer { busy = false }
         do {
             if !previewing { try await session.api.requestSignIn(email: address) }
-            if requestedAddress != nil { error = "Link sent again. Check your inbox." }
+            if requestedAddress != nil { error = String(localized: "Link sent again. Check your inbox.") }
             requestedAddress = address
             showLinkEntry = false
         } catch { self.error = error.localizedDescription }

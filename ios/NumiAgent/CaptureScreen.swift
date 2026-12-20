@@ -42,9 +42,9 @@ struct CaptureDraft: Codable {
     func role(at index: Int) -> String {
         let view = position(at: index)?.view ?? index
         switch view {
-        case 0: return "Front"
-        case 1: return "Back"
-        default: return view == 2 ? "Detail" : "Detail \(view - 1)"
+        case 0: return String(localized: "Front")
+        case 1: return String(localized: "Back")
+        default: return view == 2 ? String(localized: "Detail") : String(localized: "Detail \(view - 1)")
         }
     }
 }
@@ -83,7 +83,7 @@ final class CaptureDraftStore: ObservableObject {
                     draft = try JSONDecoder().decode(CaptureDraft.self, from: Data(contentsOf: manifest))
                 }
             } catch {
-                self.error = "The saved draft could not be read."
+                self.error = String(localized: "The saved draft could not be read.")
             }
         }
     }
@@ -262,7 +262,7 @@ final class CaptureDraftStore: ObservableObject {
                 guard seen.insert(try Data(contentsOf: url)).inserted else { throw CaptureError.duplicate }
             }
             let items = updated.counts.filter { $0 > 0 }
-            let label = items.count == 1 ? "One item" : "\(items.count) items"
+            let label = items.count == 1 ? String(localized: "One item") : String(localized: "\(items.count) items")
             updated.submittedName = label + " · " + Date.now.formatted(date: .abbreviated, time: .shortened)
             updated.submittedAnalysis = analyze
             updated.submittedAutoCatalog = analyze
@@ -336,10 +336,10 @@ private enum CaptureError: LocalizedError {
 
     var errorDescription: String? {
         switch self {
-        case .storage: return "NumiAgent couldn’t access the photo draft on this device."
-        case .unsupported: return "This photo could not be imported. Choose a different image."
-        case .tooMany: return "This draft has reached its photo limit."
-        case .duplicate: return "This photo is already in the draft. Choose a different view or remove the duplicate."
+        case .storage: return String(localized: "NumiAgent couldn’t access the photo draft on this device.")
+        case .unsupported: return String(localized: "This photo could not be imported. Choose a different image.")
+        case .tooMany: return String(localized: "This draft has reached its photo limit.")
+        case .duplicate: return String(localized: "This photo is already in the draft. Choose a different view or remove the duplicate.")
         }
     }
 }
@@ -410,7 +410,7 @@ struct CaptureScreen: View {
             } else {
                 if let checklistLabel {
                     Section {
-                        CollectorNotice(title: "Checklist target", message: checklistLabel, icon: "checklist")
+                        CollectorNotice(title: String(localized: "Checklist target"), message: checklistLabel, icon: "checklist")
                     }
                     .listRowBackground(CollectorDesign.surface)
                 }
@@ -478,7 +478,7 @@ struct CaptureScreen: View {
             }
             #endif
         } header: {
-            Text(store.draft.counts.count > 1 ? "Add photos to item \(store.draft.counts.count)" : "One item")
+            Text(store.draft.counts.count > 1 ? String(localized: "Add photos to item \(store.draft.counts.count)") : String(localized: "One item"))
         } footer: {
             Text("Photograph the full item first. Use even light and focus on the lettering and date.")
         }
@@ -491,7 +491,7 @@ struct CaptureScreen: View {
             ForEach(Array(store.draft.counts.enumerated()), id: \.offset) { group, count in
                 if count > 0 {
                     let start = store.draft.counts.prefix(group).reduce(0, +)
-                    Section(store.draft.counts.count == 1 ? "Draft on this device" : "Item \(group + 1)") {
+                    Section(store.draft.counts.count == 1 ? String(localized: "Draft on this device") : String(localized: "Item \(group + 1)")) {
                         ForEach(start..<(start + count), id: \.self) { index in
                             draftRow(store.draft.photos[index], index: index)
                         }
@@ -515,12 +515,12 @@ struct CaptureScreen: View {
             }
             if store.uploading {
                 ProgressView(value: Double(store.draft.uploaded.count), total: Double(store.draft.photos.count)) {
-                    Text("Uploading \(store.draft.uploaded.count) of \(store.draft.photos.count) photos")
+                    Text(String(localized: "Uploading \(store.draft.uploaded.count) of \(store.draft.photos.count) photos"))
                 }
             } else {
                 let count = store.draft.photos.count
                 let items = store.draft.counts.filter { $0 > 0 }.count
-                Text("\(items) \(items == 1 ? "item" : "items") · \(count) \(count == 1 ? "photo" : "photos")")
+                Text("\(items) \(items == 1 ? String(localized: "item") : String(localized: "items")) · \(count) \(count == 1 ? String(localized: "photo") : String(localized: "photos"))")
                     .font(.subheadline.weight(.semibold))
                     .accessibilityIdentifier("capture-draft-count")
                 identifyActions(items: items)
@@ -537,14 +537,14 @@ struct CaptureScreen: View {
             Button("Continue manual entry") { Task { await upload(analyze: false) } }
                 .buttonStyle(.borderedProminent).disabled(busy)
         } else {
-            Text(store.draft.submittedName == nil ? "Identify uploads these photos for analysis and saves clear matches." :
-                    "Your draft is safe. Resume to upload the remaining photos.")
+            Text(store.draft.submittedName == nil ? String(localized: "Identify uploads these photos for analysis and saves clear matches.") :
+                    String(localized: "Your draft is safe. Resume to upload the remaining photos."))
                 .font(.footnote).foregroundStyle(.secondary)
             Button {
                 startIdentification()
             } label: {
-                Label(store.draft.submittedName == nil ? (items == 1 ? "Identify 1 item" : "Identify \(items) items") :
-                        "Resume upload", systemImage: "sparkles")
+                Label(store.draft.submittedName == nil ? (items == 1 ? String(localized: "Identify 1 item") : String(localized: "Identify \(items) items")) :
+                        String(localized: "Resume upload"), systemImage: "sparkles")
                     .frame(maxWidth: .infinity, minHeight: 30)
             }
             .buttonStyle(.borderedProminent).disabled(busy)
@@ -661,7 +661,7 @@ private enum PhotoClarity {
     static func warning(for image: UIImage) -> String? {
         guard let pixels = image.cgImage else { return nil }
         let shortSide = min(pixels.width, pixels.height)
-        if shortSide < 420 { return "This photo has too few pixels to read fine lettering. Choose an original or take a closer photo." }
+        if shortSide < 420 { return String(localized: "This photo has too few pixels to read fine lettering. Choose an original or take a closer photo.") }
         let request = VNDetectContoursRequest()
         request.maximumImageDimension = 256
         guard (try? VNImageRequestHandler(cgImage: pixels).perform([request])) != nil,
@@ -680,10 +680,10 @@ private enum PhotoClarity {
         guard let bounds else { return nil }
         let subjectSpan = min(bounds.width * CGFloat(pixels.width), bounds.height * CGFloat(pixels.height))
         if subjectSpan < CGFloat(shortSide) * 0.42 {
-            return "The subject may be too small in this frame. Move closer and include the entire edge."
+            return String(localized: "The subject may be too small in this frame. Move closer and include the entire edge.")
         }
         return hasFineDetail(pixels, bounds: bounds) || hasReadableText(pixels, bounds: bounds) ? nil :
-            "The lettering may be out of focus. Hold the camera steady and tap the rim to focus."
+            String(localized: "The lettering may be out of focus. Hold the camera steady and tap the rim to focus.")
     }
 
     private static func hasReadableText(_ image: CGImage, bounds: CGRect) -> Bool {
@@ -747,12 +747,12 @@ private struct DraftPhotoRow: View {
                     Button { inspecting = true } label: {
                         Image(uiImage: image).resizable().scaledToFill().frame(width: 64, height: 56)
                             .clipShape(.rect(cornerRadius: 6))
-                    }.buttonStyle(.plain).accessibilityLabel("Zoom photo \(number)")
+                    }.buttonStyle(.plain).accessibilityLabel(String(localized: "Zoom photo \(number)"))
                         .fullScreenCover(isPresented: $inspecting) { PiecePhotoViewer(photo: image) }
                 }
                 VStack(alignment: .leading) {
                     Text(role).font(.headline).accessibilityIdentifier("draft-photo-\(number)")
-                    Text(uploaded ? "Uploaded" : "On this device").font(.footnote).foregroundStyle(.secondary)
+                    Text(uploaded ? String(localized: "Uploaded") : String(localized: "On this device")).font(.footnote).foregroundStyle(.secondary)
                 }
                 Spacer()
                 if editable {
@@ -767,7 +767,7 @@ private struct DraftPhotoRow: View {
                         if let moveLater { Button("Move later", systemImage: "arrow.down", action: moveLater) }
                         Button("Remove photo", systemImage: "trash", role: .destructive, action: remove)
                     } label: {
-                        Label("Actions for \(role)", systemImage: "ellipsis.circle")
+                        Label(String(localized: "Actions for \(role)"), systemImage: "ellipsis.circle")
                             .labelStyle(.iconOnly).frame(minWidth: 44, minHeight: 44)
                     }
                     .buttonStyle(.borderless).disabled(busy)
@@ -777,7 +777,7 @@ private struct DraftPhotoRow: View {
                 Label(warning, systemImage: "exclamationmark.triangle").font(.footnote).foregroundStyle(.secondary)
                 HStack {
                     PhotosPicker(selection: $selection, matching: .images) {
-                        Label("Replace photo \(number)", systemImage: "photo.on.rectangle")
+                        Label(String(localized: "Replace photo \(number)"), systemImage: "photo.on.rectangle")
                     }.accessibilityIdentifier("replace-photo-\(number)")
                     if UIImagePickerController.isSourceTypeAvailable(.camera) {
                         Button("Retake", systemImage: "camera", action: retake)
@@ -836,8 +836,8 @@ private struct AccountDraftRecognition: View {
     var body: some View {
         Group {
             if let result {
-                Text(result.likely ? "Likely match" : result.suggestions.isEmpty ?
-                     (result.textReading.hasDetails ? "Details read from photos" : "Needs review") : "Possible matches")
+                Text(result.likely ? String(localized: "Likely match") : result.suggestions.isEmpty ?
+                     (result.textReading.hasDetails ? String(localized: "Details read from photos") : String(localized: "Needs review")) : String(localized: "Possible matches"))
                     .font(.headline)
                 PhotoTextDetails(result: result)
                 ForEach(result.suggestions) { suggestion in

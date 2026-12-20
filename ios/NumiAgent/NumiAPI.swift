@@ -136,9 +136,9 @@ enum NumiError: LocalizedError {
     var errorDescription: String? {
         switch self {
         case .invalidLink:
-            return "Paste the complete NumiAgent sign-in link from your email."
+            return String(localized: "Paste the complete NumiAgent sign-in link from your email.")
         case .invalidResponse:
-            return "NumiAgent returned an unexpected response. Please try again."
+            return String(localized: "NumiAgent returned an unexpected response. Please try again.")
         case .request(_, let message):
             return message
         }
@@ -246,7 +246,7 @@ final class NumiAPI {
         if let scanKey { request.setValue("Bearer " + scanKey, forHTTPHeaderField: "Authorization") }
         if authenticated {
             guard let value = try sessionStore.load() else {
-                throw NumiError.request(401, "Sign in to continue.")
+                throw NumiError.request(401, String(localized: "Sign in to continue."))
             }
             request.setValue(Self.cookieName + "=" + value, forHTTPHeaderField: "Cookie")
         }
@@ -255,7 +255,7 @@ final class NumiAPI {
         guard (200..<300).contains(http.statusCode) else {
             struct Failure: Decodable { let error: String }
             let message = (try? JSONDecoder().decode(Failure.self, from: data))?.error
-            throw NumiError.request(http.statusCode, message ?? "NumiAgent could not complete this request.")
+            throw NumiError.request(http.statusCode, message ?? String(localized: "NumiAgent could not complete this request."))
         }
         return (data, http)
     }
@@ -403,5 +403,5 @@ private struct SessionKeychain {
         guard result == errSecSuccess || result == errSecItemNotFound else { throw failure }
     }
 
-    private var failure: NumiError { .request(0, "NumiAgent couldn’t access this device’s secure sign-in storage.") }
+    private var failure: NumiError { .request(0, String(localized: "NumiAgent couldn’t access this device’s secure sign-in storage.")) }
 }

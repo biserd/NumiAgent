@@ -12,13 +12,61 @@ registerHooks({resolve(specifier,context,next){
 }})
 function memory(){
   const db=new DatabaseSync(':memory:')
-  for(const name of ['0017_growth','0018_growth_engine','0019_publishing','0020_seo','0021_research'])db.exec(readFileSync('migrations/'+name+'.sql','utf8'))
+  for(const name of ['0017_growth','0018_growth_engine','0019_publishing','0020_seo','0021_research','0022_storefront'])db.exec(readFileSync('migrations/'+name+'.sql','utf8'))
   const prepare=(sql,params=[])=>{
     const s=db.prepare(sql)
     return {bind:(...args)=>prepare(sql,args),run:()=>({meta:s.run(...params)}),first:()=>s.get(...params)??null,all:()=>({results:s.all(...params)})}
   }
   return {db,env:{PHOTOS:{get:async()=>({size:bytes.length,arrayBuffer:async()=>new Uint8Array(bytes).buffer})},DB:{prepare,batch:rows=>rows.map(r=>r.run())},APP_MODE:'test',APP_ORIGIN:'http://localhost:8000'}}
 }
+test('App Store snapshots use verified rates, deduplicate, and stop at shared limits',async()=>{
+  const {refreshStore,storeQueries,storeLink,storeIntent,storeSamples}=await import('../src/worker/storeResearch.ts')
+  const {db,env}=memory()
+  const start=Date.parse('2026-12-14T10:00:00Z')/1000
+  db.exec('UPDATE engine_control SET mode=3,paused=0')
+  Object.assign(env,{GROWTH_DATAFORSEO_BASIC:'demo:key',GROWTH_LIMITS:JSON.stringify({dataforseo:[2000000,2000000,10000000]})})
+  const rates={live:{priority_normal:[{cost_type:'per_request',cost:.012},{cost_type:'per_result',cost:.00012}]}}
+  let calls=0
+  const http=async(url,opts)=>{
+    assert.equal(opts.redirect,'error')
+    if(url.endsWith('user_data'))return Response.json({tasks:[{result:[{price:{dataforseo_labs:{keywords_for_app:rates,app_competitors:rates}}}]}]})
+    const [{app_id,location_code,limit}]=JSON.parse(opts.body)
+    assert.equal(location_code,2840)
+    assert.equal(limit,100)
+    calls++
+    const items=url.includes('app_competitors')?[{app_id:'1634551626',intersections:4,avg_position:4.5}]:[
+      {keyword_data:{keyword:'coin collection',language_code:'en',location_code,keyword_info:{search_volume:119}},
+       ranked_serp_element:{serp_item:{app_id,rank_absolute:app_id==='6835208218'?21:5}}}]
+    return Response.json({status_code:20000,cost:.01212,tasks:[{status_code:20000,result:[{total_count:8,items}]}]})
+  }
+  assert.equal(await refreshStore(env,start,http),'Disabled')
+  env.APP_MODE='production'
+  rates.live.priority_normal[0].cost=.02
+  await assert.rejects(refreshStore(env,start,http),/pricing changed/)
+  assert.equal(calls,0)
+  rates.live.priority_normal[0].cost=.012
+  await refreshStore(env,start,http)
+  await refreshStore(env,start,http)
+  assert.equal(calls,6)
+  const rows=Object.values(storeQueries).map(sql=>db.prepare(sql).all())
+  assert.deepEqual(rows.map(x=>x.length),[1,5,1])
+  assert.equal(rows[0][0].rank,21)
+  assert.equal(rows[0][0].competitor,5)
+  assert.equal(rows[0][0].gain,null)
+  env.GROWTH_LIMITS=JSON.stringify({dataforseo:[2000000,2000000,150000]})
+  await refreshStore(env,start+604800,http)
+  assert.equal(calls,6)
+  assert.equal(storeIntent('banknote'),'Banknotes')
+  assert.throws(()=>storeSamples('keywords_for_app','6835208218',[{}]))
+  const page='ab12ab12-9876-4321-aabb-000000000001'
+  db.prepare("INSERT INTO aso_destinations VALUES('Banknotes',?,0)").run(page)
+  assert.equal(await storeLink(env,'/banknotes','notes'),undefined)
+  db.exec('UPDATE aso_destinations SET enabled=1')
+  assert.equal(new URL(await storeLink(env,'/banknotes','notes')).searchParams.get('ppid'),page)
+  assert.equal(await storeLink(env,'/quarter','coin'),undefined)
+  db.close()
+})
+
 test('End-to-end fixed-window replay runs real planning, decisions, re-ranking, reporting and rollback rules',async()=>{
   const {discover,plan,evaluate,report}=await import('../src/worker/learning.ts')
   const {reserve,parseDownloads}=await import('../src/worker/growthSources.ts')

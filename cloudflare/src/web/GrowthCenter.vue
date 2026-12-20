@@ -4,6 +4,7 @@ import SeoDesk from './SeoDesk.vue'
 import PublicationCalendar from './PublicationCalendar.vue'
 type Row=Record<string,string|number>
 interface Data {
+  storeTerms:Row[];storePeers:Row[];storeOverlap:Row[]
   seo:Row[];related:Row[];calendar:Row[];revisit:Row[];messages:Row[]
   mode:string;policy:{mode:number;paused:number;exploration:number}
   inventory:Row[];leads:Row[];ideas:Row[];reports:Row[];daily:Row[];costs:Row[];jobs:Row[];log:Row[];sources:Row[]
@@ -11,7 +12,7 @@ interface Data {
   sourcesConfigured:Record<string,boolean>;limits:Record<string,number[]>;welcome:string[][]
 }
 const data=ref<Data>()
-const pages=['Overview','Opportunities','SEO desk','Calendar','Content','Experiments','Learning','Automation']
+const pages=['Overview','Opportunities','SEO desk','App Store','Calendar','Content','Experiments','Learning','Automation']
 const page=ref('Overview'),message=ref(''),busy=ref(false)
 const preview=ref(''),draft=ref<Row>(),reviewed=ref<string[]>([]),due=ref('')
 const plan=ref(3),explore=ref(20),modes=['Observe','Recommend','Assisted','Autonomous']
@@ -54,6 +55,7 @@ const config=(pause:boolean)=>load({action:'configure',mode:plan.value,paused:pa
 const sections=computed(()=>{
   const d=data.value!
   const tables:Record<string,[string,Row[]][]>={Overview:[['Daily totals',d.daily],['Acquisition channels',d.channels],['Email delivery',d.delivery],['Resend receipts',d.messages]],
+    'App Store':[['Keyword opportunities',d.storeTerms],['Weekly coverage by app',d.storePeers],['Competing apps by shared searches',d.storeOverlap]],
     Opportunities:[['Research backlog',d.competition],['Page checks',d.warnings]],Content:[['Reviewed versions',d.history]],
     Learning:[['Decision history',d.log]],Automation:[['Last 30 days of reservations',d.costs],['Recent jobs',d.jobs],['Provider history',d.sources]]}
   return tables[page.value]??[]
@@ -92,6 +94,11 @@ onMounted(()=>load())
           <p>{{i.hypothesis}}</p><a :href="String(i.target)">{{i.target}}</a> · {{i.evidence}}
           <pre>{{JSON.stringify(JSON.parse(String(i.inputs)),null,2)}}</pre></details>
       </template>
+      <section v-if="page==='App Store'">
+        <h2>US App Store search</h2>
+        <p>DataForSEO estimates for the top 100 results per app. Volume is estimated monthly demand. Positive gains mean a better rank than last week. A blank rank means the term was outside our sample or data was unavailable.</p>
+        <p>Investigate relevant gaps, improve existing listings below the top ten and protect strong rankings. Verify the intent before using a term. Apple reviews each page.</p>
+      </section>
       <SeoDesk v-if="page==='SEO desk'" :rows="data.seo" :terms="data.related" :busy="busy" :active="data.policy.mode===3&&!data.policy.paused" @decide="load"/>
       <PublicationCalendar v-if="page==='Calendar'" :rows="data.calendar" :busy="busy" :mail="data.sourcesConfigured.mail" :social="data.sourcesConfigured.social" @decide="load"/>
       <template v-if="page==='Content'">

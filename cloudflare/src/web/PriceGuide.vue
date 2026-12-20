@@ -47,22 +47,22 @@ async function lookup(mode: 'auto'|'types'|'chooseType'|'chooseIssue' = 'auto', 
 }
 </script>
 <template>
-  <section aria-label="Numista price guide by grade">
-    <h3>Numista price guide by grade</h3>
-    <p v-if="working" role="status">Checking Numista…</p><p v-if="error" role="alert">{{error}}</p>
-    <template v-if="guide"><p v-if="status[guide.status]" role="status">{{status[guide.status]}}</p>
-      <table v-if="guide.prices?.length"><caption>Numista guide · Issue {{guide.issueID}} · {{guide.currency}}</caption><thead><tr><th>Grade</th><th>Estimated value</th></tr></thead><tbody><tr v-for="row in guide.prices" :key="row.grade"><th>{{row.grade.toUpperCase()}}</th><td>{{new Intl.NumberFormat(undefined,{style:'currency',currency:guide.currency}).format(row.price)}}</td></tr></tbody></table>
-      <a v-if="guide.source" :href="guide.source" target="_blank" rel="noopener noreferrer">Numista N# {{guide.typeID}} ↗</a>
+  <section :aria-label="$t('Numista price guide by grade')">
+    <h3>{{ $t("Numista price guide by grade") }}</h3>
+    <p v-if="working" role="status">{{ $t("Checking Numista…") }}</p><p v-if="error" role="alert">{{$t(error)}}</p>
+    <template v-if="guide"><p v-if="status[guide.status]" role="status">{{$t(status[guide.status])}}</p>
+      <table v-if="guide.prices?.length"><caption>{{ $t("Numista guide · Issue") }} {{guide.issueID}} · {{guide.currency}}</caption><thead><tr><th>{{ $t("Grade") }}</th><th>{{ $t("Estimated value") }}</th></tr></thead><tbody><tr v-for="row in guide.prices" :key="row.grade"><th>{{row.grade.toUpperCase()}}</th><td>{{$t(new Intl.NumberFormat(undefined,{style:'currency',currency:guide.currency}).format(row.price))}}</td></tr></tbody></table>
+      <a v-if="guide.source" :href="$local(guide.source)" target="_blank" rel="noopener noreferrer">{{ $t("Numista N#") }} {{guide.typeID}} ↗</a>
     </template>
-    <label v-if="issues.length && (!guide?.issueID || guide?.status==='choose_issue')">Choose the issue for this specimen
-      <select v-model="issue" :disabled="working" @change="lookup('chooseIssue')"><option value="" disabled>Year, mint or variety</option><option v-for="row in issues" :key="row.id" :value="String(row.id)">{{row.label}}</option></select>
+    <label v-if="issues.length && (!guide?.issueID || guide?.status==='choose_issue')">{{ $t("Choose the issue for this specimen") }}
+      <select v-model="issue" :disabled="working" @change="lookup('chooseIssue')"><option value="" disabled>{{ $t("Year, mint or variety") }}</option><option v-for="row in issues" :key="row.id" :value="String(row.id)">{{row.label}}</option></select>
     </label>
-    <div v-if="guide?.candidates?.length"><p>Which catalog type matches your specimen?</p>
+    <div v-if="guide?.candidates?.length"><p>{{ $t("Which catalog type matches your specimen?") }}</p>
       <button v-for="row in guide.candidates" :key="row.id" :disabled="working" @click="lookup('chooseType',row.id)">{{row.label}} · N# {{row.id}}</button>
     </div>
-    <details><summary>Set or change the catalog match</summary>
-      <form class="inline" @submit.prevent="lookup('types')"><label>Numista N#<input v-model.trim="type" placeholder="Use saved reference" inputmode="numeric" required pattern="[1-9][0-9]*"></label><button :disabled="working">Find issues</button></form>
+    <details><summary>{{ $t("Set or change the catalog match") }}</summary>
+      <form class="inline" @submit.prevent="lookup('types')"><label>{{ $t("Numista N#") }}<input v-model.trim="type" :placeholder="$t('Use saved reference')" inputmode="numeric" required pattern="[1-9][0-9]*"></label><button :disabled="working">{{ $t("Find issues") }}</button></form>
     </details>
-    <button v-if="error || guide?.status==='unavailable' || guide?.status==='rate_limited'" :disabled="working" @click="lookup()">Retry price guide</button>
+    <button v-if="error || guide?.status==='unavailable' || guide?.status==='rate_limited'" :disabled="working" @click="lookup()">{{ $t("Retry price guide") }}</button>
   </section>
 </template>

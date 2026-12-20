@@ -55,8 +55,12 @@ export function score(f:Opportunity) {
 export function normal(q:string) {return q.normalize('NFKC').toLowerCase().replace(/\s+/g,' ').trim()}
 export function safeQuery(q:string) {
   return /^[\p{L}\d '?¿.-]{3,90}$/u.test(q)&&!/[0-9]{6}|\.\w{2,}|https?|password|@/i.test(q)
-    && /coin|penn|dime|cent|numi|banknote|moneda|billete|quarter|nickel|roman|dollar|currency|obol|denarius|mint mark/i.test(q)
+    && /coin|penn|dime|cent|numi|banknote|moneda|billete|moeda|cédula|cedula|quarter|nickel|roman|dollar|currency|obol|denarius|mint mark/i.test(q)
 }
 export function safePage(path:string){
-  return /^\/(?:$|(?:reference|scan|es|blog|tools|identify-coin-from-photo|coin-collection-app-iphone|banknote-inventory-app|features)(?:\/[a-z0-9-]+){0,3}$)/.test(path)
+  if(/^\/(?:es|pt-br)(?:\/|$)/.test(path)){
+    path=path.replace(/^\/(?:es|pt-br)/,'')||'/'
+    if(path==='/identificar')return true
+  }
+  return /^\/(?:$|(?:reference|scan|blog|tools|identify-coin-from-photo|coin-collection-app-iphone|banknote-inventory-app|features)(?:\/[a-z0-9-]+){0,3}$)/.test(path)
 }

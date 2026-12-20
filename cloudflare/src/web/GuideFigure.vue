@@ -7,18 +7,18 @@ defineProps<{figure:GuideFigure}>()
     <div v-if="figure.display==='lighting'" class="photo-comparison">
       <div v-for="sample in ['Direct glare','Missed focus','Clear detail']" :key="sample">
         <div class="legend-crop" :class="{'with-glare':sample==='Direct glare','soft-focus':sample==='Missed focus'}">
-          <img :src="figure.src" alt="Detail of the CAESAR inscription" width="800" height="388" loading="lazy">
+          <img :src="figure.src" :alt="$t('Detail of the CAESAR inscription')" width="800" height="388" loading="lazy">
         </div>
-        <strong>{{sample}}</strong>
+        <strong>{{$t(sample)}}</strong>
       </div>
     </div>
     <div v-else class="guide-image">
-      <img :src="figure.src" :width="figure.width" :height="figure.height" :alt="figure.alt" loading="lazy" decoding="async">
+      <img :src="figure.src" :width="figure.width" :height="figure.height" :alt="$t(figure.alt)" loading="lazy" decoding="async">
       <template v-if="figure.display==='roman'">
         <span aria-hidden="true" class="legend-marker">1</span><span aria-hidden="true" class="implements-marker">2</span>
       </template>
     </div>
-    <figcaption>{{figure.caption}}</figcaption>
+    <figcaption>{{$t(figure.caption)}}</figcaption>
   </figure>
 </template>
 <style scoped>

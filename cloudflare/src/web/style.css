@@ -96,3 +96,5 @@ label{display:grid;gap:5px;font-size:.91rem;font-weight:600;min-width:0}.check{d
 @media(max-width:660px){.site-footer:has(.footer-guides){grid-template-columns:1fr}.footer-guides{grid-column:1}}
 @media(max-width:660px){.site-header nav>a.nav-blog{display:inline-flex}.post-grid{grid-template-columns:1fr}}
 @media(min-width:380px) and (max-width:660px){.site-header nav>a.nav-features{display:inline-flex}}
+
+.language-picker{width:auto;max-width:100%;min-height:38px;padding:6px 10px;font:inherit;font-size:.93rem;color:#253c32;background:#fffdf6;border:1px solid #a8ac9d;border-radius:9px;cursor:pointer}.workspace-nav .language-picker{margin:12px 0}.site-header{flex-wrap:wrap;gap:12px;padding-block:12px}.workspace-nav button,.workspace-main button,.workspace-main label,.site-header a{overflow-wrap:anywhere;white-space:normal}.workspace-main{min-width:0}.public-page h1,.public-page h2,.hero h1{overflow-wrap:anywhere;hyphens:auto}@media(max-width:660px){.site-header nav{justify-content:flex-start}.site-header .language-picker{max-width:124px}.workspace-nav .language-picker{margin:0 0 8px}}

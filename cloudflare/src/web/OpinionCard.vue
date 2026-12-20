@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import {getCurrentInstance} from 'vue'
+const {$t:tr}=getCurrentInstance()!.appContext.config.globalProperties
 import { computed, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
 import type { Specimen } from './api'
 import { cardDetails, type CardValuation } from './cardDetails'
@@ -14,7 +16,7 @@ const description=computed(()=>{
 })
 const open=ref(false)
 const style=ref<CardStyle>(suggestedStyle(props.piece))
-const questions=computed(()=>cardQuestions(props.piece.type))
+const questions=computed(()=>cardQuestions(props.piece.type).map(q=>tr(q)))
 const question=ref(questions.value[0])
 const url=ref('')
 const file=shallowRef<File>()
@@ -67,7 +69,7 @@ watch([open,style,question,retry,artwork,stats,includePaid,()=>props.piece],asyn
   try {
     const photos=await loaded
     if(!current) return
-    const rendered=await drawOpinionCard(piece,photos,style.value,question.value,stats.value,includePaid.value,artwork.value)
+    const rendered=await drawOpinionCard(piece,photos,style.value,question.value,stats.value,includePaid.value,artwork.value,tr)
     if(!current) return
     file.value=rendered
     url.value=URL.createObjectURL(rendered)
@@ -84,24 +86,24 @@ async function share(){
 </script>
 <template>
   <details @toggle="open=($event.currentTarget as HTMLDetailsElement).open">
-    <summary>Ask for a second opinion</summary>
-    <section v-if="open" class="opinion-composer" aria-label="Second opinion card">
-      <img v-if="url" :src="url" :alt="description" class="opinion-preview">
-      <p v-else-if="!error" role="status">Preparing your card…</p>
-      <label>Card style<select v-model="style"><option v-for="(_,name) in cardStyles" :key="name">{{name}}</option></select></label>
-      <label>Ask the collector<select v-model="question"><option v-for="q in questions" :key="q">{{q}}</option></select></label>
-      <label v-if="stats.paid"><input type="checkbox" v-model="includePaid"> Include my purchase price</label>
+    <summary>{{ $t("Ask for a second opinion") }}</summary>
+    <section v-if="open" class="opinion-composer" :aria-label="$t('Second opinion card')">
+      <img v-if="url" :src="url" :alt="$t(description)" class="opinion-preview">
+      <p v-else-if="!error" role="status">{{ $t("Preparing your card…") }}</p>
+      <label>{{ $t("Card style") }}<select v-model="style"><option v-for="(_,name) in cardStyles" :key="name" :value="name">{{$t(name)}}</option></select></label>
+      <label>{{ $t("Ask the collector") }}<select v-model="question"><option v-for="q in questions" :key="q" :value="q">{{$t(q)}}</option></select></label>
+      <label v-if="stats.paid"><input type="checkbox" v-model="includePaid"> {{ $t("Include my purchase price") }}</label>
       <div v-if="url" class="actions">
-        <button type="button" :disabled="generating" @click="generate">{{generating?'Generating frame…':'Generate custom frame'}}</button>
-        <button v-if="artwork" type="button" @click="resetArtwork">Use original frame</button>
+        <button type="button" :disabled="generating" @click="generate">{{$t(generating?'Generating frame…':'Generate custom frame')}}</button>
+        <button v-if="artwork" type="button" @click="resetArtwork">{{ $t("Use original frame") }}</button>
       </div>
-      <small>Custom frames send the style and one sampled color per photo to Cloudflare Workers AI. Your photos stay in the browser during card generation.</small>
-      <p>Send this image to a friend or coin club. Check the photos for visible serial numbers or personal details.</p>
+      <small>{{ $t("Custom frames send the style and one sampled color per photo to Cloudflare Workers AI. Your photos stay in the browser during card generation.") }}</small>
+      <p>{{ $t("Send this image to a friend or coin club. Check the photos for visible serial numbers or personal details.") }}</p>
       <div class="actions" v-if="url">
-        <button v-if="canShare" class="primary" type="button" @click="share">Share card</button>
-        <a :href="url" download="NumiAgent-second-opinion.png">Download card as PNG</a>
+        <button v-if="canShare" class="primary" type="button" @click="share">{{ $t("Share card") }}</button>
+        <a :href="$local(url)" download="NumiAgent-second-opinion.png">{{ $t("Download card as PNG") }}</a>
       </div>
-      <p v-if="error" role="alert">{{error}} <button v-if="!url" type="button" @click="retry++">Try again</button></p>
+      <p v-if="error" role="alert">{{$t(error)}} <button v-if="!url" type="button" @click="retry++">{{ $t("Try again") }}</button></p>
     </section>
   </details>
 </template>

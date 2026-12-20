@@ -11,10 +11,10 @@ const total=computed(()=>estimateCost(usage))
 const dollars=(amount:number)=>'$'+amount.toFixed(2)
 </script>
 <template>
-  <details class="panel"><summary>Monthly usage-cost estimate</summary>
-    <div class="form-grid"><label v-for="[field,label] in fields" :key="field">{{label}}<input v-model.number="usage[field]" type="number" min="0" step="any"></label></div>
-    <p>{{total.addedGB.toFixed(1)}} GB added · {{dollars(total.estimated)}} estimated monthly</p>
-    <p>{{dollars(total.base)}} Workers Paid base · {{dollars(total.storage+total.writes+total.reads)}} R2 · {{dollars(total.queues)}} Queues · {{dollars(total.ai)}} Vision · {{dollars(total.search+total.email)}} External search and billable email</p>
-    <small>Assumes Worker, D1, KV, and Workflow usage fits included allowances. Commercial data licensing is separate.</small>
+  <details class="panel"><summary>{{ $t("Monthly usage-cost estimate") }}</summary>
+    <div class="form-grid"><label v-for="[field,label] in fields" :key="field">{{$t(label)}}<input v-model.number="usage[field]" type="number" min="0" step="any"></label></div>
+    <p>{{total.addedGB.toFixed(1)}} {{ $t("GB added ·") }} {{dollars(total.estimated)}} {{ $t("estimated monthly") }}</p>
+    <p>{{dollars(total.base)}} {{ $t("Workers Paid base ·") }} {{dollars(total.storage+total.writes+total.reads)}} R2 · {{dollars(total.queues)}} {{ $t("Queues ·") }} {{dollars(total.ai)}} {{ $t("Vision ·") }} {{dollars(total.search+total.email)}} {{ $t("External search and billable email") }}</p>
+    <small>{{ $t("Assumes Worker, D1, KV, and Workflow usage fits included allowances. Commercial data licensing is separate.") }}</small>
   </details>
 </template>

@@ -1,3 +1,5 @@
+import {languageOf,localized,original} from '../shared/locale'
+import {translateNext} from './translatePages'
 import {receiveStore} from './storeSync'
 import {publishWeb} from './autoPublish'
 import {researchCycle} from './researchWriter'
@@ -112,8 +114,24 @@ export default {
       }
       else if (isApi || url.pathname==='/admin/growth') response = await app.fetch(request,env,ctx)
       else if (isAgent) response = await agentRequest(request,env,ctx)
-      else response = await growthRoute(request,url,env,ctx,data=>publicPage(request,url,env,data)) ??
-        await publicPage(request,url,env) ?? await env.ASSETS.fetch(request)
+      else {
+        const lang=languageOf(url.pathname)
+        const route=new URL(url)
+        if(lang!=='en'){
+          const path=original(url.pathname.replace(/\/+$/,'')||'/')
+          if(!['GET','HEAD'].includes(request.method)||!/^\/[a-z0-9/-]*$/.test(path)||path.includes('//'))return new Response(null,{status:404})
+          const canonical=localized(path,lang)
+          if(canonical!==url.pathname)return Response.redirect(url.origin+canonical+url.search,308)
+          route.pathname=path
+        }
+        if(lang!=='en'&&route.pathname==='/app'){
+          const shell=await env.ASSETS.fetch(new URL('/app',env.APP_ORIGIN))
+          response=new HTMLRewriter().on('html',{element(el){el.setAttribute('lang',lang)}}).transform(shell)
+          response.headers.set('X-Robots-Tag','noindex, nofollow')
+          response.headers.set('Cache-Control','no-store')
+        }else response = await growthRoute(request,route,env,ctx,data=>publicPage(request,route,env,data,lang)) ??
+          await publicPage(request,route,env,undefined,lang) ?? (lang==='en'?await env.ASSETS.fetch(request):new Response(null,{status:404}))
+      }
       if (url.pathname==='/404' && response.ok) {
         response = new Response(response.body,{status:404,headers:response.headers})
       }
@@ -135,7 +153,7 @@ export default {
     if(event.cron==='17 * * * *') ctx.waitUntil(maintenance(env))
     const time=Math.floor(event.scheduledTime/1000)
     if(event.cron==='*/15 * * * *'){
-      ctx.waitUntil(publishWeb(env,time))
+      ctx.waitUntil(publishWeb(env,time).then(()=>translateNext(env,time)))
       ctx.waitUntil(researchCycle(env,time))
       const scheduled=await env.DB.prepare("SELECT 1 FROM engine_jobs LIMIT 1").first()
       if(!scheduled)ctx.waitUntil(tick(env,time,false,true))

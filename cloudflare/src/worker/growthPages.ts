@@ -1,3 +1,5 @@
+import {languages,localized} from '../shared/locale'
+import {pendingLocales} from './translatePages'
 import {servePicture} from './research'
 import {currentRevision} from './seoEditions'
 import {published} from './publishing'
@@ -11,7 +13,7 @@ import { collectorTools,draftTools } from '../shared/collectorTools'
 import { firstCenturyRulers } from '../shared/references'
 import { enabled } from './weekly'
 
-const publicPaths=['/scan','/es','/es/identificar','/reference','/tools',...Object.keys(collectorTools).map(k=>'/tools/'+k)]
+const publicPaths=['/scan','/reference','/tools',...Object.keys(collectorTools).map(k=>'/tools/'+k)]
 const home={href:'/',label:'Home'}
 const reference={href:'/reference',label:'Field guide'}
 const spanish={href:'/es',label:'Inicio'}
@@ -106,8 +108,8 @@ export async function growthRoute(request:Request,url:URL,env:Env,ctx:ExecutionC
   if(path!==url.pathname) return Response.redirect(url.origin+path+url.search,308)
   // Only canonical public assets. Never cache collection data or a request-specific shell.
   const mutable=dynamicBlog||path==='/reference'||path.startsWith('/reference/')&&!image
-  const cache=env.APP_MODE==='production'&&!mutable&&!feed&&!dynamicBlog&&!sitemap&&path!=='/weekly'?await caches.open('numiagent-reference-v2'):undefined
-  const key=new Request(url.origin+path)
+  const cache=env.APP_MODE==='production'&&!mutable&&!feed&&!dynamicBlog&&!sitemap&&path!=='/weekly'?await caches.open('numiagent-reference-i18n-v1'):undefined
+  const key=new Request(url.origin+new URL(request.url).pathname)
   let response=await cache?.match(key)
   if(!response){
     if(image){
@@ -144,7 +146,10 @@ export async function growthRoute(request:Request,url:URL,env:Env,ctx:ExecutionC
         if(!/^\/[a-z0-9/-]+$/.test(row.path)||row.approved_on && !/^\d{4}-\d\d-\d\d$/.test(row.approved_on)) throw Error('Invalid sitemap entry')
         return '<url><loc>'+canonicalOrigin+row.path+'</loc>'+(row.approved_on?'<lastmod>'+row.approved_on+'</lastmod>':'')+'</url>'
       }).join('')
-      response=new Response(xml.replace('</urlset>',extra+'</urlset>'),{headers:{'Content-Type':'application/xml; charset=utf-8'}})
+      const waiting=await pendingLocales(env)
+      const sitemap=xml.replace('</urlset>',extra+'</urlset>').replace(/<url><loc>https:\/\/numiagent\.com(\/[^<]*)<\/loc>([\s\S]*?)<\/url>/g,
+        (row,path,tail)=>waiting.has(path)?row:languages.map(lang=>'<url><loc>'+canonicalOrigin+localized(path,lang)+'</loc>'+tail+'</url>').join(''))
+      response=new Response(sitemap,{headers:{'Content-Type':'application/xml; charset=utf-8'}})
     }else{
       const data=await page(env,path)
       if(!data&&sitePages[path]?.article)return

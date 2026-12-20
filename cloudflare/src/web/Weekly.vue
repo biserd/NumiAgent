@@ -31,19 +31,19 @@ async function apply(event:string){
 <template>
 <form @submit.prevent="apply(action==='manage'?'preferences':action||'join')">
   <template v-if="!action">
-    <label>Email <input type="email" required v-model="email" autocomplete="email"></label>
-    <label><input type="checkbox" required v-model="consent"> Send me four welcome emails over two weeks, then one email a week. I can unsubscribe at any time.</label>
-    <p>Confirm by email to join. Resend handles delivery. Our shared email system also routes delivery and bounce details, including addresses and subject lines, to aitracker.run. Your collection stays separate.</p>
+    <label>{{ $t("Email") }} <input type="email" required v-model="email" autocomplete="email"></label>
+    <label><input type="checkbox" required v-model="consent"> {{ $t("Send me four welcome emails over two weeks, then one email a week. I can unsubscribe at any time.") }}</label>
+    <p>{{ $t("Confirm by email to join. Resend handles delivery. Our shared email system also routes delivery and bounce details, including addresses and subject lines, to aitracker.run. Your collection stays separate.") }}</p>
     <div ref="root"></div>
   </template>
-  <label v-if="!action||action==='manage'">Interests
-    <select v-model="interest"><option value="both">Coins and banknotes</option><option value="coins">Coins</option><option value="banknotes">Banknotes</option></select>
+  <label v-if="!action||action==='manage'">{{ $t("Interests") }}
+    <select v-model="interest"><option value="both">{{ $t("Coins and banknotes") }}</option><option value="coins">{{ $t("Coins") }}</option><option value="banknotes">{{ $t("Banknotes") }}</option></select>
   </label>
   <button v-if="action!=='done'" type="submit" class="button primary" :disabled="busy||(!action&&!ready)">
-    {{action==='manage'?'Update preferences':action==='confirm'?'Confirm subscription':'Send confirmation email'}}
+    {{$t(action==='manage'?'Update preferences':action==='confirm'?'Confirm subscription':'Send confirmation email')}}
   </button>
-  <button v-if="action==='manage'" type="button" :disabled="busy" @click="apply('unsubscribe')">Unsubscribe</button>
-  <p role="status">{{status}}</p>
+  <button v-if="action==='manage'" type="button" :disabled="busy" @click="apply('unsubscribe')">{{ $t("Unsubscribe") }}</button>
+  <p role="status">{{$t(status)}}</p>
 </form>
 </template>
 <style scoped>form{display:grid;gap:20px;max-width:530px}select,input,button{padding:12px;font:inherit;max-width:100%}</style>

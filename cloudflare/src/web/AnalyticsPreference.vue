@@ -82,12 +82,12 @@ onUnmounted(()=>{
 
 <template>
   <button v-if="measurementId" type="button" class="analytics-preferences" :aria-expanded="open"
-    @click="open=!open">{{spanish?'Preferencias de análisis':'Analytics preferences'}}</button>
-  <section v-if="open" class="analytics-choice" aria-label="Website analytics">
-    <p>{{spanish?'¿Permites contar visitas y acciones con Google Analytics en las páginas públicas y medir el uso del escáner sin enviar fotos ni datos de las piezas a análisis?':'Allow Google Analytics on public marketing pages and anonymous NumiAgent usage counts, including scan outcomes? Analytics excludes photos and item details.'}}</p>
+    @click="open=!open">{{$t(spanish?'Preferencias de análisis':'Analytics preferences')}}</button>
+  <section v-if="open" class="analytics-choice" :aria-label="$t('Website analytics')">
+    <p>{{$t(spanish?'¿Permites contar visitas y acciones con Google Analytics en las páginas públicas y medir el uso del escáner sin enviar fotos ni datos de las piezas a análisis?':'Allow Google Analytics on public marketing pages and anonymous NumiAgent usage counts, including scan outcomes? Analytics excludes photos and item details.')}}</p>
     <div class="analytics-actions">
-      <button type="button" @click="choose('decline')">{{spanish?'Rechazar':'Decline'}}</button>
-      <button type="button" class="primary" @click="choose('allow')">{{spanish?'Permitir análisis':'Allow analytics'}}</button>
+      <button type="button" @click="choose('decline')">{{$t(spanish?'Rechazar':'Decline')}}</button>
+      <button type="button" class="primary" @click="choose('allow')">{{$t(spanish?'Permitir análisis':'Allow analytics')}}</button>
     </div>
   </section>
 </template>

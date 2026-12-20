@@ -58,7 +58,7 @@ export async function customCardFrame(photos:CardPhotos,style:CardStyle,signal:A
 }
 
 export async function drawOpinionCard(piece:CardRecord, photos:CardPhotos, style:CardStyle, question:string,
-  stats:ReturnType<typeof cardDetails>, includePaid:boolean, artwork?:HTMLImageElement) {
+  stats:ReturnType<typeof cardDetails>, includePaid:boolean, artwork?:HTMLImageElement,t:(s:string)=>string=s=>s) {
   const canvas = document.createElement('canvas')
   canvas.width = 1440
   const ctx = canvas.getContext('2d')
@@ -106,11 +106,11 @@ export async function drawOpinionCard(piece:CardRecord, photos:CardPhotos, style
   ctx.font='bold 12px sans-serif'
   ctx.fillText('NUMIAGENT',36,49)
   ctx.textAlign='right'
-  ctx.fillText('SECOND OPINION',444,49)
+  ctx.fillText(t('SECOND OPINION'),444,49,178)
   ctx.textAlign='left'
   ctx.fillRect(36,63,408,.7)
   ctx.font='bold 10px sans-serif'
-  ctx.fillText('TENTATIVE IDENTIFICATION',36,88)
+  ctx.fillText(t('TENTATIVE IDENTIFICATION'),36,88,405)
   function lines(text:string, x:number, y:number, width:number, font:string, leading:number, count:number) {
     if (!ctx) return y
     ctx.font=font
@@ -154,7 +154,7 @@ export async function drawOpinionCard(piece:CardRecord, photos:CardPhotos, style
     ctx.fillRect(36,cursor,2,legendHeight-3)
     for(const legend of legends){
       ctx.fillStyle=ink;ctx.font='bold 9px sans-serif'
-      ctx.fillText(legend.label,48,cursor+14)
+      ctx.fillText(t(legend.label),48,cursor+14,385)
       ctx.fillStyle='#fff';ctx.font=quoteFont
       legend.rows.forEach((line,i)=>ctx.fillText(line,48,cursor+37+i*23))
       cursor+=29+legend.rows.length*23
@@ -164,7 +164,7 @@ export async function drawOpinionCard(piece:CardRecord, photos:CardPhotos, style
     const width=408/Math.min(3,stats.facts.length), x=36+i%3*width, y=cursor+Math.floor(i/3)*50
     ctx.fillStyle=ink
     ctx.font='bold 9px sans-serif'
-    ctx.fillText(label,x,y+16)
+    ctx.fillText(t(label),x,y+16,width-8)
     ctx.fillStyle='#fff'
     lines(value,x,y+36,width-8,'15px sans-serif',16,2)
   })
@@ -174,7 +174,7 @@ export async function drawOpinionCard(piece:CardRecord, photos:CardPhotos, style
     ctx.fillRect(36,cursor,408,priceHeight-8)
     ctx.strokeStyle=ink;ctx.strokeRect(36,cursor,408,priceHeight-8)
     ctx.fillStyle=ink;ctx.font='bold 10px sans-serif'
-    ctx.fillText(stats.price.label,48,cursor+17)
+    ctx.fillText(t(stats.price.label),48,cursor+17,385)
     ctx.font='27px Georgia, serif';ctx.fillText(stats.price.amount,48,cursor+47,382)
     ctx.fillStyle='#fff';ctx.font='13px sans-serif'
     priceLines.forEach((line,i)=>ctx.fillText(line,48,cursor+66+i*16))
@@ -182,7 +182,7 @@ export async function drawOpinionCard(piece:CardRecord, photos:CardPhotos, style
   }
   if(paidHeight){
     ctx.fillStyle='#fff';ctx.font='bold 15px sans-serif'
-    ctx.fillText('Purchase price · '+stats.paid,36,cursor+21)
+    ctx.fillText(t('Purchase price')+' · '+stats.paid,36,cursor+21,405)
     cursor+=paidHeight
   }
   ctx.fillStyle=ink

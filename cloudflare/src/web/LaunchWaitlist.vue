@@ -59,20 +59,20 @@ async function signup() {
 <template>
   <section id="launch" class="wrap launch-signup" aria-labelledby="launch-heading">
     <div>
-      <h2 id="launch-heading">Get the iPhone and iPad launch email</h2>
-      <p>We’ll send one email when NumiAgent is available on the App Store. Confirm your address from your inbox.</p>
-      <a href="/privacy#launch-email" class="text-link">How we use your email</a>
+      <h2 id="launch-heading">{{ $t("Get the iPhone and iPad launch email") }}</h2>
+      <p>{{ $t("We’ll send one email when NumiAgent is available on the App Store. Confirm your address from your inbox.") }}</p>
+      <a :href="$local('/privacy#launch-email')" class="text-link">{{ $t("How we use your email") }}</a>
     </div>
     <div v-if="status">
-      <p role="status">{{status}}</p>
-      <p v-if="confirmation"><a :href="confirmation">Open local confirmation link</a></p>
-      <p v-if="removal"><a :href="removal">Open local unsubscribe link</a></p>
+      <p role="status">{{$t(status)}}</p>
+      <p v-if="confirmation"><a :href="$local(confirmation)">{{ $t("Open local confirmation link") }}</a></p>
+      <p v-if="removal"><a :href="$local(removal)">{{ $t("Open local unsubscribe link") }}</a></p>
     </div>
     <form v-else @submit.prevent="signup">
-      <label>Email address<input v-model.trim="email" type="email" autocomplete="email" maxlength="250" required @focus="startChallenge" @input="startChallenge"></label>
+      <label>{{ $t("Email address") }}<input v-model.trim="email" type="email" autocomplete="email" maxlength="250" required @focus="startChallenge" @input="startChallenge"></label>
       <div ref="challengeRoot"></div>
-      <button class="primary" :disabled="!ready || busy || (requiresChallenge && !challenge)">Notify me</button>
-      <p v-if="error" role="alert" class="error">{{error}}</p>
+      <button class="primary" :disabled="!ready || busy || (requiresChallenge && !challenge)">{{ $t("Notify me") }}</button>
+      <p v-if="error" role="alert" class="error">{{$t(error)}}</p>
     </form>
   </section>
 </template>

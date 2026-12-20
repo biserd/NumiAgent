@@ -12,7 +12,7 @@ registerHooks({resolve(specifier,context,next){
 }})
 function memory(){
   const db=new DatabaseSync(':memory:')
-  for(const name of ['0017_growth','0018_growth_engine','0019_publishing','0020_seo','0021_research','0022_storefront','0023_aso_results'])db.exec(readFileSync('migrations/'+name+'.sql','utf8'))
+  for(const name of ['0017_growth','0018_growth_engine','0019_publishing','0020_seo','0021_research','0022_storefront','0023_aso_results','0024_locale'])db.exec(readFileSync('migrations/'+name+'.sql','utf8'))
   const prepare=(sql,params=[])=>{
     const s=db.prepare(sql)
     return {bind:(...args)=>prepare(sql,args),run:()=>({meta:s.run(...params)}),first:()=>s.get(...params)??null,all:()=>({results:s.all(...params)})}
@@ -824,4 +824,58 @@ test('Resend sends once per confirmed new subscriber and campaign, filters other
   assert.equal(state(),null)
   await receiveResend(env,await request(ids[0]),baseTime)
   assert.equal(state(),'complaint')
+})
+
+test('locale paths, private exclusions and exact catalog quantities',async()=>{
+  const {localized,languageOf,original,translator}=await import('../src/shared/locale.ts')
+  const {safePage,safeQuery}=await import('../src/shared/learning.ts')
+  const {validPair,copyKeys}=await import('../src/worker/translatePages.ts')
+  for(const lang of ['es','pt-BR']){
+    for(const path of ['/','/app','/scan','/blog/example','/reference/us-coins/1977-quarter']){
+      assert.equal(original(localized(path,lang)),path)
+      assert.equal(languageOf(localized(path,lang)),lang)
+    }
+    for(const url of ['/api/v1/items','/mcp','/downloads/example.csv','https://example.com','//test.com','/assets/logo.png','#gallery']){
+      assert.equal(localized(url,lang),url)
+    }
+    assert.equal(safePage(localized('/app',lang)),false)
+    assert.equal(safePage(localized('/reference/us-coins/1977-quarter',lang)),true)
+  }
+  assert.ok(safeQuery('identificar cédulas'))
+  assert.ok(validPair('Coin 1964',['Moneda 1964','Moeda 1964']))
+  assert.ok(!validPair('Coin 1964',['Moneda 1964','Moeda 1965']))
+  assert.ok(!validPair('Coin',['<script>','Moeda']))
+  assert.deepEqual(copyKeys({credit:'Credit only',url:'https://numiagent.com',title:'Fresh test coin',description:'Fresh test coin'}),['Fresh test coin'])
+  const d={Coin:['Moneda','Moeda']}
+  assert.equal(translator('pt-BR',d)(' Coin '),' Moeda ')
+  assert.equal(translator('es',d)('Coin'),'Moneda')
+  assert.equal(translator('en',d)('Coin'),'Coin')
+})
+test('localized publication uses a live edition, one reservation and the shared ceiling',async()=>{
+  const {translateNext,pendingLocales,pageDictionary}=await import('../src/worker/translatePages.ts')
+  const {db,env}=memory()
+  db.exec("UPDATE engine_control SET mode=3,paused=0")
+  const path='/reference/us-coins/translations-test'
+  const record={title:'Fresh test coin',front:'Sample phrase test'}
+  db.prepare("INSERT INTO growth_guides VALUES(?,?,?,?,?,?,?,?)").run(path,'us-coins',record.title,JSON.stringify(record),null,'f'.repeat(64),'test','2026-11-29')
+  let calls=0
+  Object.assign(env,{APP_MODE:'production',GROWTH_AUTOPUBLISH:'web-v2',GROWTH_LIMITS:JSON.stringify({dataforseo:[2e6,2e6,1e7]}),
+    AI:{run:async()=>{calls++;return {response:{0:'Moneda de prueba|Moeda de teste',1:'Texto de prueba|Texto de teste'},usage:{prompt_tokens:200,completion_tokens:70}}}}})
+  assert.ok((await pendingLocales(env)).has(path))
+  const waiting=new Set()
+  await pageDictionary(env,'/reference',waiting)
+  assert.ok(waiting.has(path))
+  db.prepare('INSERT INTO engine_spend VALUES(?,?,?,?,?,?,?)').run('fixture','dataforseo',dayKey(baseTime),9999999,null,'USD micros','reserved')
+  await translateNext(env,baseTime)
+  assert.equal(calls,0)
+  db.exec("DELETE FROM engine_spend")
+  await translateNext(env,baseTime)
+  await translateNext(env,baseTime+900)
+  assert.equal(calls,1)
+  assert.equal((await pendingLocales(env)).has(path),false)
+  assert.equal((await pageDictionary(env,path))[record.title][1],'Moeda de teste')
+  db.exec("UPDATE growth_guides SET edition=lower(hex(randomblob(32)))")
+  assert.equal(await pageDictionary(env,path),null)
+  db.exec("DELETE FROM growth_guides")
+  assert.equal((await pageDictionary(env,path))[record.title],undefined)
 })

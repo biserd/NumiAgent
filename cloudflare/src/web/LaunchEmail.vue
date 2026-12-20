@@ -42,16 +42,16 @@ async function submit() {
     <SiteNav/>
     <main class="information">
       <section class="information-header wrap">
-        <h1>NumiAgent launch email</h1>
-        <p v-if="status" role="status">{{status}}</p>
+        <h1>{{ $t("NumiAgent launch email") }}</h1>
+        <p v-if="status" role="status">{{$t(status)}}</p>
         <template v-else-if="action">
-          <p>{{action==='unsubscribe'?'Remove this address from the launch list.':appStoreAvailable?'Confirm your email for the launch announcement.':'Confirm you want to hear when the app is available.'}}</p>
-          <button class="primary" :disabled="busy" @click="submit">{{action==='confirm'?'Confirm launch email':'Unsubscribe'}}</button>
-          <p v-if="error" role="alert" class="error">{{error}}</p>
+          <p>{{$t(action==='unsubscribe'?'Remove this address from the launch list.':appStoreAvailable?'Confirm your email for the launch announcement.':'Confirm you want to hear when the app is available.')}}</p>
+          <button class="primary" :disabled="busy" @click="submit">{{$t(action==='confirm'?'Confirm launch email':'Unsubscribe')}}</button>
+          <p v-if="error" role="alert" class="error">{{$t(error)}}</p>
         </template>
-        <p v-else>Use the link in your launch email to manage your signup.</p>
-        <p v-if="appStoreAvailable"><a :href="appStoreUrl">Download NumiAgent on the App Store</a></p>
-        <p><a :href="appStoreAvailable?'/':'/#launch'">Return to NumiAgent</a></p>
+        <p v-else>{{ $t("Use the link in your launch email to manage your signup.") }}</p>
+        <p v-if="appStoreAvailable"><a :href="$local(appStoreUrl)">{{ $t("Download NumiAgent on the App Store") }}</a></p>
+        <p><a :href="$local(appStoreAvailable?'/':'/#launch')">{{ $t("Return to NumiAgent") }}</a></p>
       </section>
     </main>
   </div>

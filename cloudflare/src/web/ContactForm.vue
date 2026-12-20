@@ -48,19 +48,19 @@ async function send() {
 <template>
   <section class="panel contact-panel">
     <div v-if="receipt" role="status" class="contact-receipt">
-      <h2>Message received</h2>
-      <p>Keep this reference if you need to follow up.</p>
+      <h2>{{ $t("Message received") }}</h2>
+      <p>{{ $t("Keep this reference if you need to follow up.") }}</p>
       <code>{{receipt}}</code>
     </div>
     <form v-else @submit.prevent="send">
       <div class="form-grid">
-        <label>Reply email<input v-model.trim="email" type="email" autocomplete="email" maxlength="250" required></label>
-        <label>Topic<select v-model="topic"><option v-for="option in contactTopics" :key="option">{{option}}</option></select></label>
+        <label>{{ $t("Reply email") }}<input v-model.trim="email" type="email" autocomplete="email" maxlength="250" required></label>
+        <label>{{ $t("Topic") }}<select v-model="topic"><option v-for="option in contactTopics" :key="option" :value="option">{{$t(option)}}</option></select></label>
       </div>
-      <label>Message<textarea v-model.trim="text" rows="6" minlength="10" maxlength="3000" required></textarea></label>
+      <label>{{ $t("Message") }}<textarea v-model.trim="text" rows="6" minlength="10" maxlength="3000" required></textarea></label>
       <div ref="challengeRoot"></div>
-      <p v-if="error" role="alert" class="error">{{error}}</p>
-      <button class="primary" :disabled="!ready || busy || (requiresChallenge && !challenge)">Send message</button>
+      <p v-if="error" role="alert" class="error">{{$t(error)}}</p>
+      <button class="primary" :disabled="!ready || busy || (requiresChallenge && !challenge)">{{ $t("Send message") }}</button>
     </form>
   </section>
 </template>

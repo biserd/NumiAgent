@@ -9,7 +9,11 @@ import Overview from './Overview.vue'
 import { siteLinks } from './sitePages'
 import { mountChallenge } from './challenge'
 import { message, request } from './api'
-const path=location.pathname.replace(/\/$/,'') || '/'
+import {original,localized} from '../shared/locale'
+import {getCurrentInstance} from 'vue'
+const lang=getCurrentInstance()!.appContext.config.globalProperties.$lang
+const appPath=localized('/app',lang)
+const path=original(location.pathname).replace(/\/$/,'') || '/'
 const onApp=path==='/app'
 const routes = ['Overview','Collection','Imports','Themes','Marketplace','Developer','Settings'] as const
 type Page = typeof routes[number]
@@ -34,7 +38,7 @@ function go(to:Page,add=false) {
   startWithNew.value=add
   openedSpecimen.value=undefined
   page.value=to
-  history.replaceState(null,'','/app#'+to.toLowerCase())
+  history.replaceState(null,'',appPath+'#'+to.toLowerCase())
 }
 function viewSpecimen(id:string) {
   go('Collection')
@@ -69,7 +73,7 @@ async function signIn() {
 async function verifyLink() {
   if (location.hash.startsWith('#signin=')) {
     const token = location.hash.slice(8)
-    history.replaceState(null,'','/app')
+    history.replaceState(null,'',appPath)
     try {
       await request('/auth/verify','POST',{token})
       if (sessionStorage.getItem('numiagent-after-signin')==='developer') {
@@ -118,29 +122,31 @@ onUnmounted(()=>{
 
 <template>
   <main v-if="!onApp" class="signin">
-    <div class="panel"><h1>Page unavailable</h1><a href="/">Return to NumiAgent</a></div>
+    <div class="panel"><h1>{{ $t("Page unavailable") }}</h1><a :href="$local('/')">{{ $t("Return to NumiAgent") }}</a></div>
   </main>
-  <div v-else-if="checking" class="signin"><p role="status">Opening your catalog…</p></div>
+  <div v-else-if="checking" class="signin"><p role="status">{{ $t("Opening your catalog…") }}</p></div>
   <div v-else-if="!user" class="signin">
-    <a class="brand" href="/"><img src="/mark.svg" alt="" width="42" height="42">Numi<span>Agent</span></a>
+    <a class="brand" :href="$local('/')"><img src="/mark.svg" alt="" width="42" height="42">Numi<span>Agent</span></a>
     <main class="panel">
-      <h1>Sign in to NumiAgent</h1>
-      <p>{{page==='Developer'?'Sign in or create an account to manage your API keys and MCP connections.':'Enter your email to create an account or sign in.'}}</p>
+      <LanguagePicker/>
+      <h1>{{ $t("Sign in to NumiAgent") }}</h1>
+      <p>{{$t(page==='Developer'?'Sign in or create an account to manage your API keys and MCP connections.':'Enter your email to create an account or sign in.')}}</p>
       <form @submit.prevent="signIn">
-        <label>Email address<input v-model="email" required type="email" autocomplete="email" placeholder="collector@example.com"></label>
+        <label>{{ $t("Email address") }}<input v-model="email" required type="email" autocomplete="email" :placeholder="$t('collector@example.com')"></label>
         <div ref="challengeRoot"></div>
-        <button class="primary" :disabled="!signInReady || busy || (challengeRequired && !challenge)">Send sign-in link</button>
+        <button class="primary" :disabled="!signInReady || busy || (challengeRequired && !challenge)">{{ $t("Send sign-in link") }}</button>
       </form>
-      <p v-if="error" class="error" role="alert">{{ error }}</p>
-      <p v-if="status" role="status">{{ status }}</p>
-      <a v-if="developmentLink" :href="developmentLink">Open local sign-in link</a>
+      <p v-if="error" class="error" role="alert">{{ $t(error) }}</p>
+      <p v-if="status" role="status">{{ $t(status) }}</p>
+      <a v-if="developmentLink" :href="$local(developmentLink)">{{ $t("Open local sign-in link") }}</a>
     </main>
-    <nav class="app-links" aria-label="Site information"><a v-for="link in siteLinks" :key="link.href" :href="link.href">{{link.label}}</a></nav>
+    <nav class="app-links" :aria-label="$t('Site information')"><a v-for="link in siteLinks" :key="link.href" :href="$local(link.href)">{{$t(link.label)}}</a></nav>
   </div>
   <div v-else class="workspace">
     <aside class="workspace-nav">
-      <a class="brand" href="/"><img src="/mark.svg" alt="" width="36" height="36">Numi<span>Agent</span></a>
-      <nav aria-label="Catalog"><button v-for="route in routes" :key="route" :aria-current="route===page ? 'page':undefined" @click="go(route)">{{ route }}</button></nav>
+      <a class="brand" :href="$local('/')"><img src="/mark.svg" alt="" width="36" height="36">Numi<span>Agent</span></a>
+      <LanguagePicker/>
+      <nav :aria-label="$t('Catalog')"><button v-for="route in routes" :key="route" :aria-current="route===page ? 'page':undefined" @click="go(route)">{{ $t(route) }}</button></nav>
     </aside>
     <main class="workspace-main">
       <Overview v-if="page==='Overview'" @imports="go('Imports')" @collection="go('Collection',$event)" @specimen="viewSpecimen" @themes="go('Themes')"/>
@@ -149,7 +155,7 @@ onUnmounted(()=>{
       <Developer v-else-if="page==='Developer'"/>
       <Settings v-else-if="page==='Settings'" :email="user.email"/>
       <KeepAlive><ImportView v-if="page==='Imports'" @specimen="viewSpecimen"/></KeepAlive>
-      <nav class="app-links" aria-label="Site information"><a v-for="link in siteLinks" :key="link.href" :href="link.href">{{link.label}}</a></nav>
+      <nav class="app-links" :aria-label="$t('Site information')"><a v-for="link in siteLinks" :key="link.href" :href="$local(link.href)">{{$t(link.label)}}</a></nav>
     </main>
   </div>
 </template>

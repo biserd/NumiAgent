@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import {getCurrentInstance as vueInstance} from 'vue'
-const translate=vueInstance()!.appContext.config.globalProperties.$t
+const {$t:translate,$lang:vueInstanceLocale}=vueInstance()!.appContext.config.globalProperties
 import { onMounted, ref } from 'vue'
 import { cleanItem, emptyItem, message, photoURL, preparePhoto, request } from './api'
 import type { Candidate, Folder, Link, Photo, RecordForm, ScanReview, Specimen } from './api'
@@ -268,7 +268,7 @@ async function bulkEdit(){
   if(active.value && selected.value.includes(active.value)) await open(active.value)
   await load()
   bulkValue.value=''
-  notice.value=translate('Updated specimens')+' · '+updated
+  notice.value=vueInstanceLocale==='en'?'Updated '+updated+' specimen'+(updated===1?'':'s')+'.':translate('Updated specimens')+' · '+updated
 }
 async function importJson(event:Event) {
   const field=event.target as HTMLInputElement

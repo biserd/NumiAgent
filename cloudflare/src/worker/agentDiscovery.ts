@@ -1,4 +1,5 @@
 import { digest } from './core'
+import { guideSearch } from './guideSearch'
 import { developerKeyScope as scope } from '../shared/developerAccess'
 import manifest from '../../public/developers/mcp/server.json'
 
@@ -80,7 +81,7 @@ export async function agentDiscovery(request:Request,url:URL) {
   const {origin,pathname:path}=url
   const skill=guides.find(g=>path===skillsPath+'/'+g.name+'/SKILL.md')
   if(!skill && ![catalogPath,cardPath,'/.well-known/mcp/server-card','/auth.md','/.well-known/auth.md',
-    skillsPath+'/index.json','/llms.txt',resourcePath].includes(path))return
+    skillsPath+'/index.json','/llms.txt',resourcePath,'/.well-known/search','/.well-known/ard.json'].includes(path))return
   if(!['GET','HEAD'].includes(request.method))return new Response(null,{status:405,headers:{Allow:'GET, HEAD'}})
   // The OAuth audience is /mcp, never the entire site. Keep the provider's metadata authoritative.
   if(path===resourcePath)return Response.redirect(origin+resourcePath+'/mcp',303)
@@ -89,6 +90,15 @@ export async function agentDiscovery(request:Request,url:URL) {
     'Access-Control-Allow-Origin':'*','Link':discoveryLinks(origin)
   }})
   const json=(data:unknown,type='application/json')=>reply(JSON.stringify(data),type)
+  if(path==='/.well-known/search')return guideSearch(request,url)
+  if(path==='/.well-known/ard.json')return json({entries:[{
+    identifier:'urn:air:'+url.hostname+':server:numiagent',displayName:manifest.title,
+    type:'application/mcp-server+json',url:origin+'/developers/mcp/server.json',
+    description:manifest.description,
+    capabilities:['search_catalog','get_catalog_entry','get_missing_items','get_recent_sales'],
+    representativeQueries:['Which coin references match this inscription?', 'What is missing from my checklist?',
+      'Which sales support the estimate for my coin?']
+  }]})
   if(path===catalogPath)return json({linkset:[
     {anchor:origin+'/api/v1','service-desc':[{href:origin+'/openapi.json',type:'application/json'}],
       'service-doc':[{href:origin+'/developers/api',type:'text/html'}]},
@@ -105,6 +115,7 @@ export async function agentDiscovery(request:Request,url:URL) {
 - [Free photo identification](${origin}/scan)
 - [References](${origin}/reference)
 - [Collector guides](${origin}/blog)
+- [Search public guide summaries](${origin}/.well-known/search?q=roman+coins) using GET with q and optional lang=en, es or pt-BR. Never include private details.
 - [Privacy](${origin}/privacy)
 - [Español](${origin}/es)
 - [Português do Brasil](${origin}/pt-br)

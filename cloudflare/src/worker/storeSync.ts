@@ -2,7 +2,7 @@ import {createRemoteJWKSet,jwtVerify} from 'jose'
 import {z} from 'zod'
 import {body,digest,fail,now,type WebContext,type Env} from './core'
 import {dayKey,daySeconds} from '../shared/learning'
-const keys=createRemoteJWKSet(new URL('https://token.actions.githubusercontent.com/.well-known/jwks.json'))
+const keys=createRemoteJWKSet(new URL('https://token.actions.githubusercontent.com/.well-known/jwks'))
 const page=z.enum(['Scan','Collection','World','Banknotes','Sets'])
 const payload=z.object({
   version:z.string().regex(/^\d+(\.\d+){0,2}$/),

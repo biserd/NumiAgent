@@ -24,14 +24,14 @@ struct NativeAccountTools: View {
             if let usage {
                 Section("Daily limits") {
                     ForEach(usage.meters) { meter in
-                        LabeledContent(meterLabel(meter.action), value: "\(meter.used) of \(meter.limit)")
+                        LabeledContent(meterLabel(meter.action), value: String(localized: "\(meter.used) of \(meter.limit)"))
                     }
                 }
             }
             Section("Sign-ins") {
                 ForEach(devices) { device in
                     VStack(alignment: .leading, spacing: 4) {
-                        Text(device.current == 1 ? "This device" : "Other session")
+                        Text(device.current == 1 ? String(localized: "This device") : String(localized: "Other session"))
                         Text(Date(timeIntervalSince1970: device.created).formatted())
                             .font(.footnote).foregroundStyle(.secondary)
                         if device.current != 1 {
@@ -86,9 +86,9 @@ struct NativeAccountTools: View {
 
     private func meterLabel(_ action: String) -> String {
         switch action {
-        case "ai": return "AI requests"
-        case "upload_requests": return "Photo uploads"
-        case "market": return "Market searches"
+        case "ai": return String(localized: "AI requests")
+        case "upload_requests": return String(localized: "Photo uploads")
+        case "market": return String(localized: "Market searches")
         default: return action
         }
     }

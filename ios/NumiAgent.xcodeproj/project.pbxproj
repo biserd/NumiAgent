@@ -4,6 +4,16 @@
     classes = {};
     objectVersion = 60;
     objects = {
+        A51100000000000000000002 = { isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "en"; path = "en.lproj/InfoPlist.strings"; sourceTree = "<group>"; };
+        A51100000000000000000003 = { isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "es"; path = "es.lproj/InfoPlist.strings"; sourceTree = "<group>"; };
+        A51100000000000000000004 = { isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "pt-BR"; path = "pt-BR.lproj/InfoPlist.strings"; sourceTree = "<group>"; };
+        A51100000000000000000000 = { isa = PBXVariantGroup; children = (A51100000000000000000002, A51100000000000000000003, A51100000000000000000004); name = InfoPlist.strings; sourceTree = "<group>"; };
+        A51100000000000000000001 = { isa = PBXBuildFile; fileRef = A51100000000000000000000; };
+        A51000000000000000000002 = { isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "en"; path = "en.lproj/Localizable.strings"; sourceTree = "<group>"; };
+        A51000000000000000000003 = { isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "es"; path = "es.lproj/Localizable.strings"; sourceTree = "<group>"; };
+        A51000000000000000000004 = { isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "pt-BR"; path = "pt-BR.lproj/Localizable.strings"; sourceTree = "<group>"; };
+        A51000000000000000000000 = { isa = PBXVariantGroup; children = (A51000000000000000000002, A51000000000000000000003, A51000000000000000000004); name = Localizable.strings; sourceTree = "<group>"; };
+        A51000000000000000000001 = { isa = PBXBuildFile; fileRef = A51000000000000000000000; };
         A00000000000000000000001 = {
             isa = PBXProject;
             attributes = {
@@ -19,7 +29,7 @@
             compatibilityVersion = "Xcode 15.0";
             developmentRegion = en;
             hasScannedForEncodings = 0;
-            knownRegions = (en, Base);
+            knownRegions = (en, es, "pt-BR", Base);
             mainGroup = A00000000000000000000004;
             productRefGroup = A00000000000000000000006;
             projectDirPath = "";
@@ -53,6 +63,8 @@
                 B00000000000000000000009,
                 B0000000000000000000000A,
                 B0000000000000000000000B,
+                A51000000000000000000000,
+                A51100000000000000000000,
                 B0000000000000000000000C,
                 B0000000000000000000000D,
                 B0000000000000000000000E,
@@ -76,7 +88,7 @@
             runOnlyForDeploymentPostprocessing = 0;
         };
         A00000000000000000000008 = { isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (C00000000000000000000016); runOnlyForDeploymentPostprocessing = 0; };
-        A00000000000000000000009 = { isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (C00000000000000000000006, C00000000000000000000012, C00000000000000000000013, C00000000000000000000015); runOnlyForDeploymentPostprocessing = 0; };
+        A00000000000000000000009 = { isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (A51000000000000000000001, C00000000000000000000006, C00000000000000000000012, C00000000000000000000013, C00000000000000000000015); runOnlyForDeploymentPostprocessing = 0; };
         A0000000000000000000000A = {
             isa = XCConfigurationList;
             buildConfigurations = (A0000000000000000000000C, A0000000000000000000000D);

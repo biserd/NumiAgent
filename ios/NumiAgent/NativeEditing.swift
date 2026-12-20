@@ -14,7 +14,7 @@ struct CollectionFoldersScreen: View {
     var body: some View {
         NavigationStack {
             Form {
-                Section(changing == nil ? "Create collection" : "Rename collection") {
+                Section(changing == nil ? String(localized: "Create collection") : String(localized: "Rename collection")) {
                     TextField("Name", text: $name)
                     Button("Save") { Task { await save() } }.disabled(busy || name.isBlank || name.count > 100)
                     if changing != nil {
@@ -104,7 +104,7 @@ struct ItemEditor: View {
             Form {
                 Section("Identification") {
                     if draft.typeLocked == true {
-                        LabeledContent("Piece type", value: draft.type == "coin" ? "Coin" : "Banknote")
+                        LabeledContent("Piece type", value: draft.type == "coin" ? String(localized: "Coin") : String(localized: "Banknote"))
                     } else {
                         Picker("Type", selection: $draft.type) {
                             Text("Coin").tag("coin")
@@ -167,7 +167,7 @@ struct ItemEditor: View {
             }
             .scrollContentBackground(.hidden)
             .background(CollectorDesign.background)
-            .navigationTitle(itemID == nil ? "Enter details" : "Edit item")
+            .navigationTitle(itemID == nil ? String(localized: "Enter details") : String(localized: "Edit item"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() }.disabled(busy) }
@@ -196,7 +196,7 @@ struct ItemEditor: View {
         Section("Photos") {
             ForEach(photos.indices, id: \.self) { index in
                 let photo = photos[index]
-                SpecimenImage(api: api, id: photo.photoId, sampleAsset: nil, zoomLabel: "Zoom photo").frame(height: 140)
+                SpecimenImage(api: api, id: photo.photoId, sampleAsset: nil, zoomLabel: String(localized: "Zoom photo")).frame(height: 140)
                 Picker("Side", selection: Binding(
                     get: { draft.photos?[safe: index]?.side ?? "overview" },
                     set: { if (draft.photos?.count ?? 0) > index { draft.photos?[index].side = $0 } }
@@ -329,7 +329,7 @@ struct ChecklistEditor: View {
                 Section("Checklist") {
                     TextField("Name", text: $draft.name)
                     ForEach($draft.slots) { $slot in
-                        NavigationLink(slot.label.isBlank ? "New matching rule" : slot.label) {
+                        NavigationLink(slot.label.isBlank ? String(localized: "New matching rule") : slot.label) {
                             ChecklistRuleEditor(rule: $slot)
                         }
                     }
@@ -340,7 +340,7 @@ struct ChecklistEditor: View {
                 if busy { ProgressView() }
                 if let error { Text(error).foregroundStyle(.red) }
             }
-            .navigationTitle(checklistID == nil ? "New checklist" : "Edit checklist")
+            .navigationTitle(checklistID == nil ? String(localized: "New checklist") : String(localized: "Edit checklist"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() }.disabled(busy) }
@@ -360,7 +360,7 @@ struct ChecklistEditor: View {
         defer { busy = false }
         do {
             draft = try await api.post("/themes/preview", payload: ["goal": goal])
-            if draft.slots.isEmpty { error = "No rules were suggested. Add a matching rule to build the checklist manually." }
+            if draft.slots.isEmpty { error = String(localized: "No rules were suggested. Add a matching rule to build the checklist manually.") }
         } catch { self.error = error.localizedDescription }
     }
 

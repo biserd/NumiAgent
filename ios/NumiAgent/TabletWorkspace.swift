@@ -187,7 +187,7 @@ struct CollectorWorkspace: View {
                     if catalogResults.items.isEmpty {
                         if catalogResults.loading { ProgressView("Loading collection") }
                         else { ContentUnavailableView("No pieces to show", systemImage: "square.grid.2x2",
-                            description: Text(catalogResults.error ?? "Add a piece or change your search and filters.")) }
+                            description: Text(catalogResults.error ?? String(localized: "Add a piece or change your search and filters."))) }
                     } else {
                         let cards = ForEach(catalogResults.items) { item in
                             Button { specimen = item; compactColumn = .detail } label: {

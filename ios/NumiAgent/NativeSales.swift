@@ -13,13 +13,13 @@ private struct GuideResult: Decodable {
 
     var message: String? {
         switch status {
-        case "reference_required": return "Enter the N# from the Numista catalog."
-        case "provider_not_configured": return "The Numista price guide is currently unavailable."
-        case "not_found": return "Numista could not find that type or issue."
-        case "no_issues": return "Numista has no issues listed for this type."
-        case "no_prices": return "Numista has no grade estimates for this issue."
-        case "rate_limited": return "The guide reached its request limit. Try again later."
-        case "unavailable": return "Numista could not return a price guide. Try again later."
+        case "reference_required": return String(localized: "Enter the N# from the Numista catalog.")
+        case "provider_not_configured": return String(localized: "The Numista price guide is currently unavailable.")
+        case "not_found": return String(localized: "Numista could not find that type or issue.")
+        case "no_issues": return String(localized: "Numista has no issues listed for this type.")
+        case "no_prices": return String(localized: "Numista has no grade estimates for this issue.")
+        case "rate_limited": return String(localized: "The guide reached its request limit. Try again later.")
+        case "unavailable": return String(localized: "Numista could not return a price guide. Try again later.")
         default: return nil
         }
     }
@@ -116,9 +116,9 @@ private struct AuctionWatch: Decodable, Identifiable {
     let slotKey, themeId, state: String?
     let alert: Int
     var subtitle: String {
-        if state == "filled" { return "Paused · slot filled" }
-        if state == "rule_changed" { return "Paused · checklist rule changed" }
-        return alert == 1 ? "Watching · email alerts on" : "Watching · email alerts off"
+        if state == "filled" { return String(localized: "Paused · slot filled") }
+        if state == "rule_changed" { return String(localized: "Paused · checklist rule changed") }
+        return alert == 1 ? String(localized: "Watching · email alerts on") : String(localized: "Watching · email alerts off")
     }
 }
 
@@ -221,7 +221,7 @@ struct GapAuctionScreen: View {
                         Link(destination: lot.url) {
                             VStack(alignment: .leading) {
                                 Text(lot.title)
-                                Text(lot.state == "unknown" ? "Status unverified" : lot.state.capitalized).font(.caption)
+                                Text(lot.state == "unknown" ? String(localized: "Status unverified") : lot.state.capitalized).font(.caption)
                             }
                         }
                     }
@@ -304,9 +304,9 @@ private struct NumistaAuctionPage: Decodable {
         var id: URL { url }
         var premiumLabel: String {
             switch basis {
-            case "hammer": return "Hammer price"
-            case "with_premium": return "Includes buyer’s premium"
-            default: return "Premium unspecified"
+            case "hammer": return String(localized: "Hammer price")
+            case "with_premium": return String(localized: "Includes buyer’s premium")
+            default: return String(localized: "Premium unspecified")
             }
         }
     }
@@ -478,7 +478,7 @@ struct SaleResearchScreen: View {
             if let research {
                 if research.results.isEmpty && research.status != "provider_not_configured" {
                     Section {
-                        CollectorNotice(title: "Additional auction feed", message: explanation(research.status),
+                        CollectorNotice(title: String(localized: "Additional auction feed"), message: explanation(research.status),
                                         icon: "chart.bar", warning: research.status != "no_matches")
                     }
                     .listRowBackground(CollectorDesign.surface)
@@ -572,10 +572,10 @@ struct SaleResearchScreen: View {
 
     private func explanation(_ status: String) -> String {
         switch status {
-        case "provider_not_configured": return "Automatic lookup is unavailable. Find a completed sale and add its original lot link."
-        case "reference_required": return "Add a catalog reference to search the connected sale feed."
-        case "no_matches": return "No verified sources matched this catalog reference."
-        default: return "The connected sale feed couldn’t be reached. You can still look up sold listings below."
+        case "provider_not_configured": return String(localized: "Automatic lookup is unavailable. Find a completed sale and add its original lot link.")
+        case "reference_required": return String(localized: "Add a catalog reference to search the connected sale feed.")
+        case "no_matches": return String(localized: "No verified sources matched this catalog reference.")
+        default: return String(localized: "The connected sale feed couldn’t be reached. You can still look up sold listings below.")
         }
     }
 

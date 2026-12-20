@@ -164,7 +164,7 @@ extension View {
 
     func confirmPieceDeletion<Item>(_ item: Binding<Item?>, title: (Item) -> String,
                                     message: String, delete: @escaping (Item) -> Void) -> some View {
-        alert(item.wrappedValue.map { "Delete “" + title($0) + "”?" } ?? "Delete piece?",
+        alert(item.wrappedValue.map { String(localized: "Delete “") + title($0) + "”?" } ?? String(localized: "Delete piece?"),
               isPresented: Binding(get: { item.wrappedValue != nil }, set: { if !$0 { item.wrappedValue = nil } }),
               presenting: item.wrappedValue) { target in
             Button("Delete", role: .destructive) { delete(target) }
@@ -276,7 +276,7 @@ struct CatalogScreen: View {
         .navigationTitle("Collection")
         .onChange(of: listView) { _, _ in revealedItem = nil }
         .onChange(of: loadKey) { _, _ in revealedItem = nil }
-        .confirmPieceDeletion($deleteTarget, title: { $0.title }, message: "This removes the piece from your NumiAgent account.") { item in
+        .confirmPieceDeletion($deleteTarget, title: { $0.title }, message: String(localized: "This removes the piece from your NumiAgent account.")) { item in
             Task { await deletePiece(item) }
         }
         .alert("Couldn’t delete piece", isPresented: Binding(get: { deletionError != nil }, set: { if !$0 { deletionError = nil } })) {
@@ -375,7 +375,7 @@ struct CatalogScreen: View {
     private var collectionStart: some View {
         Section {
             if items.isEmpty && !loading {
-                CollectorNotice(title: "Add your first item", message: "Start with photos of a coin or banknote.",
+                CollectorNotice(title: String(localized: "Add your first item"), message: String(localized: "Start with photos of a coin or banknote."),
                                 icon: "camera")
             }
             Button {
@@ -395,9 +395,9 @@ struct CatalogScreen: View {
             Section("Capture activity") {
                 if capture.hasDraft {
                     Button { openCapture(nil) } label: {
-                        Label(capture.uploading ? "Uploading draft" :
-                                capture.draft.submittedName == nil ? "Resume photo draft" :
-                                capture.draft.submittedAnalysis == false ? "Continue manual entry" : "Resume upload",
+                        Label(capture.uploading ? String(localized: "Uploading draft") :
+                                capture.draft.submittedName == nil ? String(localized: "Resume photo draft") :
+                                capture.draft.submittedAnalysis == false ? String(localized: "Continue manual entry") : String(localized: "Resume upload"),
                               systemImage: "photo.on.rectangle")
                     }
                 }
@@ -416,7 +416,7 @@ struct CatalogScreen: View {
 
     private var filterMenu: some View {
         Menu("Filter collection", systemImage: "line.3.horizontal.decrease.circle") {
-            Button(listView ? "Show gallery" : "Show list", systemImage: listView ? "square.grid.2x2" : "list.bullet") {
+            Button(listView ? String(localized: "Show gallery") : String(localized: "Show list"), systemImage: listView ? "square.grid.2x2" : "list.bullet") {
                 listView.toggle()
             }
             Picker("Item type", selection: $results.type) {
@@ -644,7 +644,7 @@ struct SpecimenScreen: View {
             if !previewingValuation {
                 Section {
                     VStack(alignment: .leading, spacing: 6) {
-                        Label(item.type == "banknote" ? "Banknote" : "Coin",
+                        Label(item.type == "banknote" ? String(localized: "Banknote") : String(localized: "Coin"),
                               systemImage: item.type == "banknote" ? "banknote" : "circle")
                             .font(.subheadline.weight(.semibold)).foregroundStyle(CollectorDesign.tint)
                         Text(item.title).font(.title2.bold()).accessibilityAddTraits(.isHeader)
@@ -660,7 +660,7 @@ struct SpecimenScreen: View {
                     }
                     if !demo && loaded && (item.photos?.count ?? 0) < 12 {
                         PhotosPicker(selection: $additionalView, matching: .images) {
-                            Label(addingView ? "Adding photo…" : item.photos?.count == 1 ? "Add the other side" : "Add a photo",
+                            Label(addingView ? String(localized: "Adding photo…") : item.photos?.count == 1 ? String(localized: "Add the other side") : String(localized: "Add a photo"),
                                   systemImage: "photo.badge.plus")
                         }
                         .disabled(addingView)
@@ -669,25 +669,25 @@ struct SpecimenScreen: View {
                 .listRowBackground(CollectorDesign.surface)
                 if !demo { itemActions }
                 Section("Identification") {
-                    field("Issuer", item.issuer)
-                    field("Ruler", item.ruler)
-                    field("Denomination", item.denomination)
-                    field("Date", item.year)
+                    field(String(localized: "Issuer"), item.issuer)
+                    field(String(localized: "Ruler"), item.ruler)
+                    field(String(localized: "Denomination"), item.denomination)
+                    field(String(localized: "Date"), item.year)
                     if let referenceURL = item.details?.referenceUrl, let source = URL(string: referenceURL),
                        source.scheme == "https", !item.reference.isBlank {
                         Link(item.reference, destination: source)
                     } else {
-                        field("Reference", item.reference)
+                        field(String(localized: "Reference"), item.reference)
                     }
-                    field("Grade", item.grade)
-                    field("Metal", item.details?.metal ?? "")
-                    field("Mint", item.details?.mint ?? "")
-                    field("Mint mark", item.details?.mintMark ?? "")
-                    field("Series", item.details?.series ?? "")
-                    field("Serial number", item.details?.serial ?? "")
-                    field("Signatures", item.details?.signatures ?? "")
-                    field("Obverse legend", item.details?.obverseLegend ?? "")
-                    field("Reverse legend", item.details?.reverseLegend ?? "")
+                    field(String(localized: "Grade"), item.grade)
+                    field(String(localized: "Metal"), item.details?.metal ?? "")
+                    field(String(localized: "Mint"), item.details?.mint ?? "")
+                    field(String(localized: "Mint mark"), item.details?.mintMark ?? "")
+                    field(String(localized: "Series"), item.details?.series ?? "")
+                    field(String(localized: "Serial number"), item.details?.serial ?? "")
+                    field(String(localized: "Signatures"), item.details?.signatures ?? "")
+                    field(String(localized: "Obverse legend"), item.details?.obverseLegend ?? "")
+                    field(String(localized: "Reverse legend"), item.details?.reverseLegend ?? "")
                     if !item.notes.isEmpty { Text(item.notes) }
                 }
                 .listRowBackground(CollectorDesign.surface)
@@ -699,14 +699,14 @@ struct SpecimenScreen: View {
                         Text(" – ") +
                         Text(range.high, format: .currency(code: valuation.currency))
                         if !demo {
-                            LabeledContent("Median of \(valuation.used.count) comparable lots") {
+                            LabeledContent(String(localized: "Median of \(valuation.used.count) comparable lots")) {
                                 Text(range.median, format: .currency(code: valuation.currency))
                             }
                         }
-                        Text(demo ? "Illustrative prices" : "Range includes the buyer’s premium.").font(.footnote)
+                        Text(demo ? String(localized: "Illustrative prices") : String(localized: "Range includes the buyer’s premium.")).font(.footnote)
                             .foregroundStyle(.secondary)
                     } else {
-                        Text(valuation.evidence.isEmpty ? "No verified sales yet" : "More comparable sales are needed for a range.")
+                        Text(valuation.evidence.isEmpty ? String(localized: "No verified sales yet") : String(localized: "More comparable sales are needed for a range."))
                             .foregroundStyle(.secondary)
                         if item.grade.isBlank && !valuation.evidence.isEmpty {
                             Text("Add the specimen’s grade to compare sales in the same condition.").font(.footnote)
@@ -716,7 +716,8 @@ struct SpecimenScreen: View {
                         let row = VStack(alignment: .leading, spacing: 4) {
                             Text("\(sale.house) · Lot \(sale.lot)").font(.headline)
                             Text(sale.amount, format: .currency(code: sale.currency))
-                            Text("\(sale.date) · \(sale.basis == "hammer" ? "Hammer price" : "Includes buyer’s premium")")
+                            let basis = sale.basis == "hammer" ? String(localized: "Hammer price") : String(localized: "Includes buyer’s premium")
+                            Text("\(sale.date) · \(basis)")
                                 .font(.footnote).foregroundStyle(.secondary)
                         }
                         if demo { row }
@@ -834,7 +835,7 @@ struct SpecimenScreen: View {
             let image = try await loadCaptureImage(pick)
             let data = try CaptureDraftStore.jpeg(image)
             let batch = UUID()
-            try await api.createImport(id: batch, name: "Additional specimen photo", analyze: false,
+            try await api.createImport(id: batch, name: String(localized: "Additional specimen photo"), analyze: false,
                                        autoCatalog: false, paired: false, expectedPhotos: nil)
             let photo = try await api.uploadPhoto(data, batch: batch)
             let current = item.photos ?? []
@@ -860,7 +861,7 @@ struct SpecimenScreen: View {
             }
             .padding(.vertical, 6)
         } else if item.photo != nil || sample != nil {
-            SpecimenImage(api: api, id: item.photo, sampleAsset: sample, zoomLabel: "Zoom specimen photo")
+            SpecimenImage(api: api, id: item.photo, sampleAsset: sample, zoomLabel: String(localized: "Zoom specimen photo"))
                 .frame(height: expanded ? 245 : 180)
                 .clipShape(.rect(cornerRadius: 12))
         }
@@ -890,10 +891,10 @@ struct SpecimenScreen: View {
 
     private func galleryPhoto(_ photo: PhotoLink, height: CGFloat) -> some View {
         VStack(alignment: .leading, spacing: 5) {
-            SpecimenImage(api: api, id: photo.photoId, sampleAsset: nil, zoomLabel: "Zoom " + photo.side + " photo")
+            SpecimenImage(api: api, id: photo.photoId, sampleAsset: nil, zoomLabel: String(localized: "Zoom ") + photo.side + " photo")
                 .frame(height: height)
                 .clipShape(.rect(cornerRadius: 8))
-            Text(photo.side == "obverse" ? "Front" : photo.side == "reverse" ? "Back" : "Detail")
+            Text(photo.side == "obverse" ? String(localized: "Front") : photo.side == "reverse" ? String(localized: "Back") : String(localized: "Detail"))
                 .font(.caption.weight(.semibold)).foregroundStyle(.secondary)
         }
     }
@@ -979,7 +980,7 @@ private struct SpecimenMergeSheet: View {
             .confirmationDialog("Merge these two records?", isPresented: $confirming, titleVisibility: .visible, presenting: source) { source in
                 Button("Merge records") { Task { await merge(source) } }
             } message: { source in
-                Text("Keep “\(target.title)” and combine it with “\(source.title)”. Filled fields on the record you keep take priority.")
+                Text(String(localized: "Keep “\(target.title)” and combine it with “\(source.title)”. Filled fields on the record you keep take priority."))
             }
         }
         .interactiveDismissDisabled(merging)
@@ -1133,10 +1134,10 @@ struct ThemeScreen: View {
             if let details {
                 Section("Progress") {
                     ProgressView(value: Double(details.percent), total: 100) {
-                        Text("\(details.owned) of \(details.slots.count) slots filled")
+                        Text(String(localized: "\(details.owned) of \(details.slots.count) slots filled"))
                     }
                     if details.missingReferences > 0 {
-                        Text("\(details.missingReferences) matching specimens need a catalog reference.")
+                        Text(String(localized: "\(details.missingReferences) matching specimens need a catalog reference."))
                             .font(.footnote).foregroundStyle(.secondary)
                     }
                     if !demo {
@@ -1267,25 +1268,25 @@ struct ThemeScreen: View {
 
 enum DemoCollection {
     static let specimens: [Specimen] = [
-        .init(id: "demo-1", title: "Octavian denarius", type: "coin", ruler: "Octavian",
-              issuer: "Roman Republic", denomination: "Denarius", year: "29–27 BCE",
-              reference: "The Met 08.170.89", grade: "", notes: "Example record for exploring the catalog.", photo: nil,
-              details: .init(metal: "Silver")),
-        .init(id: "demo-2", title: "Mark Antony legionary denarius", type: "coin", ruler: "Mark Antony",
-              issuer: "Roman Republic", denomination: "Denarius", year: "32–31 BCE",
-              reference: "The Met 08.170.69", grade: "", notes: "Example record for exploring the catalog.", photo: nil,
-              details: .init(metal: "Silver")),
-        .init(id: "demo-3", title: "Bank of Canada one-dollar note", type: "banknote", ruler: "",
-              issuer: "Bank of Canada", denomination: "1 dollar", year: "1935",
-              reference: "", grade: "", notes: "Example banknote record.", photo: nil, details: nil)
+        .init(id: "demo-1", title: String(localized: "Octavian denarius"), type: "coin", ruler: String(localized: "Octavian"),
+              issuer: String(localized: "Roman Republic"), denomination: String(localized: "Denarius"), year: String(localized: "29–27 BCE"),
+              reference: "The Met 08.170.89", grade: "", notes: String(localized: "Example record for exploring the catalog."), photo: nil,
+              details: .init(metal: String(localized: "Silver"))),
+        .init(id: "demo-2", title: String(localized: "Mark Antony legionary denarius"), type: "coin", ruler: String(localized: "Mark Antony"),
+              issuer: String(localized: "Roman Republic"), denomination: String(localized: "Denarius"), year: String(localized: "32–31 BCE"),
+              reference: "The Met 08.170.69", grade: "", notes: String(localized: "Example record for exploring the catalog."), photo: nil,
+              details: .init(metal: String(localized: "Silver"))),
+        .init(id: "demo-3", title: String(localized: "Bank of Canada one-dollar note"), type: "banknote", ruler: "",
+              issuer: "Bank of Canada", denomination: String(localized: "1 dollar"), year: "1935",
+              reference: "", grade: "", notes: String(localized: "Example banknote record."), photo: nil, details: nil)
     ]
 
-    static let theme = ThemeSummary(id: "demo-theme", name: "Late Republican denarii")
+    static let theme = ThemeSummary(id: "demo-theme", name: String(localized: "Late Republican denarii"))
     static let checklist = ThemeDetails(
         name: theme.name,
         slots: specimens.prefix(2).map { item in
             ThemeDetails.Slot(label: item.ruler, owned: [.init(id: item.id, title: item.title, hasReference: true)])
-        } + [.init(label: "Sextus Pompey", owned: [])],
+        } + [.init(label: String(localized: "Sextus Pompey"), owned: [])],
         owned: 2, percent: 67, missingReferences: 0
     )
 
@@ -1301,8 +1302,8 @@ enum DemoCollection {
         guard item.id == "demo-1" else { return .init(currency: "USD", range: nil, evidence: [], used: []) }
         let prices: [Double] = [210, 245, 280]
         let sources = prices.enumerated().map { index, amount in
-            Valuation.Sale(id: String(index), url: URL(string: "https://example.test")!, house: "Demo auction",
-                           auction: "Sample sale", lot: String(31 + index), date: "Sample date",
+            Valuation.Sale(id: String(index), url: URL(string: "https://example.test")!, house: String(localized: "Demo auction"),
+                           auction: String(localized: "Sample sale"), lot: String(31 + index), date: String(localized: "Sample date"),
                            amount: amount, currency: "USD", basis: "with_premium", premium: nil)
         }
         return .init(currency: "USD", range: .init(low: 227.5, median: 245, high: 262.5),

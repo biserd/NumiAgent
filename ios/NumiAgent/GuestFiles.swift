@@ -55,7 +55,7 @@ struct GuestFiles: View {
                 if let message { Text(message).accessibilityIdentifier("guest-file-message") }
             }
             .disabled(working)
-            .navigationTitle(action.rawValue)
+            .navigationTitle(LocalizedStringKey(action.rawValue))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Done") { dismiss() }.disabled(working) } }
             .fileImporter(isPresented: $importing, allowedContentTypes: [.numiagentBackup]) { result in
@@ -75,7 +75,7 @@ struct GuestFiles: View {
                           contentType: action == .csv ? .commaSeparatedText : .numiagentBackup,
                           defaultFilename: action == .csv ? "NumiAgent collection" : "NumiAgent backup") { result in
                 switch result {
-                case .success: message = action == .csv ? "Spreadsheet exported." : "Encrypted backup exported."
+                case .success: message = action == .csv ? String(localized: "Spreadsheet exported.") : String(localized: "Encrypted backup exported.")
                 case .failure(let error): message = error.localizedDescription
                 }
             }
@@ -107,14 +107,14 @@ struct GuestFiles: View {
             }
             if let preview {
                 let contents = preview.snapshot.collection
-                Text("\(contents.pieces.count) saved pieces, \(contents.drafts.count) drafts, \(contents.photoIDs.count) photos")
+                Text(String(localized: "\(contents.pieces.count) saved pieces, \(contents.drafts.count) drafts, \(contents.photoIDs.count) photos"))
                 if store.active != nil { Text("The backup opens as a separate collection on this device.") }
                 Button("Restore collection") {
                     do {
                         try store.restore(preview)
                         self.preview = nil
                         restoreBytes = nil
-                        message = "Collection restored."
+                        message = String(localized: "Collection restored.")
                     } catch { message = error.localizedDescription }
                 }.buttonStyle(.borderedProminent)
             }
@@ -124,11 +124,11 @@ struct GuestFiles: View {
     private var csv: some View {
         Section {
             let items = store.active?.pieces ?? []
-            Text("\(items.count) rows")
-            Text((GuestCSV.standard + GuestCSV.optional.filter { privateFields.contains($0) }).joined(separator: " · "))
+            Text(String(localized: "\(items.count) rows"))
+            Text((GuestCSV.standard + GuestCSV.optional.filter { privateFields.contains($0) }).map { NSLocalizedString($0, comment: "") }.joined(separator: " · "))
                 .font(.footnote).foregroundStyle(.secondary)
             ForEach(GuestCSV.optional, id: \.self) { field in
-                Toggle(field, isOn: Binding(get: { privateFields.contains(field) }, set: { enabled in
+                Toggle(LocalizedStringKey(field), isOn: Binding(get: { privateFields.contains(field) }, set: { enabled in
                     if enabled { privateFields.insert(field) } else { privateFields.remove(field) }
                 }))
             }

@@ -1,6 +1,63 @@
 import XCTest
 
+// The same demo and guest routes that ship in the app. Keep attachments
+// separate from the English baseline used by the existing review tests.
+@MainActor
+private func recordStorefronts(_ test: XCTestCase) {
+    test.continueAfterFailure = false
+    let app = XCUIApplication()
+    for (language, locale, scan, sample) in [
+        ("en", "en_US", "Start scanning", "Octavian denarius"),
+        ("es", "es_ES", "Empezar a escanear", "Denario de Octaviano"),
+        ("pt-BR", "pt_BR", "Começar a escanear", "Denário de Otaviano")
+    ] {
+        func open(_ route: String) {
+            app.launchArguments = [route, "-AppleLanguages", "(\(language))", "-AppleLocale", locale]
+            app.launch()
+        }
+        func save(_ state: String) {
+            let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+            shot.name = "store-\(language)-\(state)"
+            shot.lifetime = .keepAlways
+            test.add(shot)
+        }
+        open("--guest-test-" + UUID().uuidString)
+        let start = app.buttons[scan].firstMatch
+        XCTAssertTrue(start.waitForExistence(timeout: 18), "Missing localized scan action for " + language)
+        XCTAssertTrue(start.isHittable)
+        save("welcome")
+        let demo = app.buttons["welcome-sample"].firstMatch
+        if !demo.isHittable { app.swipeUp() }
+        demo.tap()
+        XCTAssertTrue(app.staticTexts[sample].firstMatch.waitForExistence(timeout: 15))
+        save("sample")
+        app.terminate()
+        for screen in ["collection", "checklists", "capture"] {
+            open("--preview-" + screen)
+            XCTAssertTrue(app.wait(for: .runningForeground, timeout: 15))
+            _ = app.navigationBars.firstMatch.waitForExistence(timeout: 4)
+            if screen == "collection" {
+                let row = app.buttons["specimen-demo-3"].firstMatch
+                _ = row.waitForExistence(timeout: 5)
+                save(screen)
+                if row.isHittable {
+                    row.tap()
+                    _ = app.staticTexts["1935"].firstMatch.waitForExistence(timeout: 3)
+                    save("banknote")
+                }
+            } else {
+                save(screen)
+            }
+            app.terminate()
+        }
+    }
+}
+
+
 final class TabletWorkspaceTests: XCTestCase {
+    @MainActor
+    func testLocalizedStorefronts() { recordStorefronts(self) }
+
     @MainActor
     func testFirstValueSampleOnTablet() {
         continueAfterFailure = false
@@ -276,6 +333,9 @@ final class PhoneSignInAndReviewTests: XCTestCase {
 }
 
 final class GuestV1Tests: XCTestCase {
+    @MainActor
+    func testLocalizedStorefronts() { recordStorefronts(self) }
+
     @MainActor
     func testFirstValueSampleAndReturn() {
         continueAfterFailure = false

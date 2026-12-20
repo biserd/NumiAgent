@@ -19,7 +19,7 @@ struct ImportHistory: View {
             if let onNewImport {
                 Section {
                     Button(action: onNewImport) {
-                        Label(store.hasDraft ? (store.uploading ? "View draft upload" : "Resume photo draft") : "New capture",
+                        Label(store.hasDraft ? (store.uploading ? String(localized: "View draft upload") : String(localized: "Resume photo draft")) : String(localized: "New capture"),
                               systemImage: store.hasDraft ? "photo.on.rectangle" : "plus")
                             .frame(maxWidth: .infinity, minHeight: 29)
                     }
@@ -28,13 +28,13 @@ struct ImportHistory: View {
                 .listRowBackground(CollectorDesign.surface)
             } else if store.hasDraft {
                 Section {
-                    CollectorNotice(title: "Draft on this device", message: "Return to Capture to finish your draft.",
+                    CollectorNotice(title: String(localized: "Draft on this device"), message: String(localized: "Return to Capture to finish your draft."),
                                     icon: "photo.on.rectangle")
                 }
             }
-            groups("Needs review", imports: needsAttention)
-            groups("Processing and drafts", imports: active)
-            groups("Recent imports", imports: finished)
+            groups(String(localized: "Needs review"), imports: needsAttention)
+            groups(String(localized: "Processing and drafts"), imports: active)
+            groups(String(localized: "Recent imports"), imports: finished)
             if loading { ProgressView() }
             if let error = store.activityError { Text(error).foregroundStyle(.red) }
             if visibleImports.isEmpty && !loading && store.activityError == nil && !demo {
@@ -81,7 +81,7 @@ struct ImportHistory: View {
             Label(batch.status, systemImage: batch.statusIcon)
                 .font(.subheadline.weight(.semibold))
                 .foregroundStyle(.tint)
-            Text(batch.paired == 1 ? "One item" : batch.total == 1 ? "1 uploaded photo" : "\(batch.total) uploaded photos")
+            Text(batch.paired == 1 ? String(localized: "One item") : batch.total == 1 ? String(localized: "1 uploaded photo") : String(localized: "\(batch.total) uploaded photos"))
                 .font(.footnote).foregroundStyle(.secondary)
         }
         .padding(.vertical, 4)
@@ -118,7 +118,7 @@ struct ImportReview: View {
                     Picker("Item to review", selection: $selectedItem) {
                         Text("All items").tag(String?.none)
                         ForEach(Array(batch.subjects.enumerated()), id: \.element.id) { index, photo in
-                            Text(photo.record?.title ?? "Item \(index + 1)").tag(Optional(photo.id))
+                            Text(photo.record?.title ?? String(localized: "Item \(index + 1)")).tag(Optional(photo.id))
                         }
                     }
                     .listRowBackground(CollectorDesign.surface)
@@ -138,7 +138,7 @@ struct ImportReview: View {
             }
             if let error {
                 Section {
-                    CollectorNotice(title: "Couldn’t refresh this import", message: error,
+                    CollectorNotice(title: String(localized: "Couldn’t refresh this import"), message: error,
                                     icon: "exclamationmark.circle", warning: true)
                     Button("Refresh results") { poll = UUID() }
                 }
@@ -146,7 +146,7 @@ struct ImportReview: View {
         }
         .scrollContentBackground(.hidden)
         .background(CollectorDesign.background)
-        .navigationTitle(batch?.label ?? previewBatch?.label ?? "Photo review")
+        .navigationTitle(batch?.label ?? previewBatch?.label ?? String(localized: "Photo review"))
         .navigationBarTitleDisplayMode(.inline)
         .refreshable { poll = UUID() }
         .task(id: poll) {
@@ -176,14 +176,14 @@ struct ImportReview: View {
         let needsReview = subjects.filter(\.canCatalog).count
         let hasUnprocessedPhotos = batch.expected_photos == nil && batch.paired != 1 &&
             subjects.contains { $0.state == "manual" && $0.error == nil }
-        let title = batch.awaitingPhotos ? "Waiting for photos" : pending > 0 ? "Identifying photos" :
-            batch.photos.isEmpty ? "No photos in this import" : saved > 0 ? "Collection updated" :
-            needsReview > 0 ? "Check these results" : "Import complete"
+        let title = batch.awaitingPhotos ? String(localized: "Waiting for photos") : pending > 0 ? String(localized: "Identifying photos") :
+            batch.photos.isEmpty ? String(localized: "No photos in this import") : saved > 0 ? String(localized: "Collection updated") :
+            needsReview > 0 ? String(localized: "Check these results") : String(localized: "Import complete")
         return Section {
             Label(title, systemImage: pending > 0 ? "sparkles" : saved > 0 ? "checkmark.circle.fill" : "photo")
                 .font(.title3.weight(.semibold))
                 .foregroundStyle(.tint)
-            if saved > 0 { Text("\(saved) added to your collection") }
+            if saved > 0 { Text(String(localized: "\(saved) added to your collection")) }
             if batch.awaitingPhotos {
                 Text("The photos stay together until the upload is complete.")
                 if let resumeUpload {
@@ -193,18 +193,18 @@ struct ImportReview: View {
                         .font(.footnote).foregroundStyle(.secondary)
                 }
             } else if pending > 0 {
-                CollectorNotice(title: "You can leave this screen",
-                                message: "Find the result under Capture activity in Collection.", icon: "tray")
+                CollectorNotice(title: String(localized: "You can leave this screen"),
+                                message: String(localized: "Find the result under Capture activity in Collection."), icon: "tray")
                 ProgressView(value: Double(subjects.count - pending), total: Double(subjects.count)) {
-                    Text(batch.paired == 1 ? "Reading \(batch.photos.count) \(batch.photos.count == 1 ? "photo" : "photos") of one item" :
-                         "\(subjects.count - pending) of \(subjects.count) items processed")
+                    Text(batch.paired == 1 ? String(localized: "Reading \(batch.photos.count) \(batch.photos.count == 1 ? String(localized: "photo") : String(localized: "photos")) of one item") :
+                         String(localized: "\(subjects.count - pending) of \(subjects.count) items processed"))
                 }
                 Button("Cancel pending analysis", role: .destructive) { confirmCancel = true }
                     .disabled(working)
             } else if needsReview > 0 && !hasUnprocessedPhotos {
-                Text(batch.paired == 1 ? "Check the identification for this item." :
-                    needsReview == 1 ? "1 item needs review. Check the result below." :
-                    "\(needsReview) items need review. Check the results below.")
+                Text(batch.paired == 1 ? String(localized: "Check the identification for this item.") :
+                    needsReview == 1 ? String(localized: "1 item needs review. Check the result below.") :
+                    String(localized: "\(needsReview) items need review. Check the results below."))
             }
             if hasUnprocessedPhotos && batch.cancelled == 0 && pending == 0 {
                 Text("These photos were saved without identification. You can send them to cloud AI now.")
@@ -228,7 +228,7 @@ struct ImportReview: View {
         }
         if unidentified {
             draft.type = photo.candidates.first?.type ?? "coin"
-            draft.title = draft.type == "banknote" ? "Unidentified banknote" : "Unidentified coin"
+            draft.title = draft.type == "banknote" ? String(localized: "Unidentified banknote") : String(localized: "Unidentified coin")
         }
         if batch.paired == 1 || photo.slot != nil {
             draft.photos = ([photo] + batch.companions(of: photo)).map { source in
@@ -250,7 +250,7 @@ struct ImportReview: View {
         do {
             let result: Queued = try await api.post("/imports/" + batchID + "/analyze", payload: ["consent": true, "autoCatalog": true])
             if result.queued == 0 {
-                notice = "No additional photos were queued. Check their status below."
+                notice = String(localized: "No additional photos were queued. Check their status below.")
             }
             poll = UUID()
         } catch { self.error = error.localizedDescription }
@@ -310,7 +310,7 @@ private struct ImportPhotoSection: View {
                 if let scan = photo.scan, scan.stage == "complete" {
                     ScanReferenceRows(scan: scan)
                 } else if photo.state == "review" && photo.candidates.isEmpty {
-                    CollectorNotice(title: "No match yet", message: "Add a clearer photo or enter what you can read.",
+                    CollectorNotice(title: String(localized: "No match yet"), message: String(localized: "Add a clearer photo or enter what you can read."),
                                     icon: "exclamationmark.circle", warning: true)
                 }
                 ForEach(photo.candidates.indices, id: \.self) { index in
@@ -329,9 +329,9 @@ private struct ImportPhotoSection: View {
             if !companions.isEmpty || photo.side != nil {
                 if !expanded && !companions.isEmpty {
                     TabView {
-                        sidePhoto(photo, label: "Front")
+                        sidePhoto(photo, label: String(localized: "Front"))
                         ForEach(companions) { view in
-                            sidePhoto(view, label: view.side == "reverse" ? "Back" : "Detail")
+                            sidePhoto(view, label: view.side == "reverse" ? String(localized: "Back") : String(localized: "Detail"))
                         }
                     }
                     .tabViewStyle(.page(indexDisplayMode: .always))
@@ -339,9 +339,9 @@ private struct ImportPhotoSection: View {
                     .frame(height: 180)
                 } else {
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: expanded ? 132 : 100), spacing: 8)], spacing: 12) {
-                        sidePhoto(photo, label: photo.side == "reverse" ? "Back" : "Front")
+                        sidePhoto(photo, label: photo.side == "reverse" ? String(localized: "Back") : String(localized: "Front"))
                         ForEach(companions) { view in
-                            sidePhoto(view, label: view.side == "reverse" ? "Back" : "Detail")
+                            sidePhoto(view, label: view.side == "reverse" ? String(localized: "Back") : String(localized: "Detail"))
                         }
                     }
                 }
@@ -360,7 +360,7 @@ private struct ImportPhotoSection: View {
         VStack {
             SpecimenImage(api: api, id: sample ? nil : side.id,
                           sampleAsset: sample && side.record == nil ? "DemoNickel" : nil,
-                          zoomLabel: "Zoom " + (label?.lowercased() ?? "specimen") + " photo")
+                          zoomLabel: String(localized: "Zoom ") + (label?.lowercased() ?? "specimen") + " photo")
                 .frame(height: label == nil ? (expanded ? 265 : 190) : (expanded ? 155 : 112))
                 .clipShape(.rect(cornerRadius: 8))
             if let label { Text(label).font(.caption).foregroundStyle(.secondary) }
@@ -384,11 +384,11 @@ private struct ScanReferenceRows: View {
                 VStack(alignment: .leading, spacing: 5) {
                     Link(lead.label, destination: lead.source)
                     Text(lead.attribution).font(.caption).foregroundStyle(.secondary)
-                    if let obverse = lead.obverse, !obverse.isBlank { Text("Front · \(obverse)").font(.footnote) }
-                    if let reverse = lead.reverse, !reverse.isBlank { Text("Back · \(reverse)").font(.footnote) }
+                    if let obverse = lead.obverse, !obverse.isBlank { Text(String(localized: "Front · \(obverse)")).font(.footnote) }
+                    if let reverse = lead.reverse, !reverse.isBlank { Text(String(localized: "Back · \(reverse)")).font(.footnote) }
                     if let excerpt = lead.excerpt, !excerpt.isBlank { Text(excerpt).font(.footnote) }
                     if let supports = lead.supports, !supports.isEmpty {
-                        Text("Shared details · \(supports.joined(separator: ", "))").font(.caption)
+                        Text(String(localized: "Shared details · \(supports.joined(separator: ", "))")).font(.caption)
                     }
                     if let conflicts = lead.conflicts, !conflicts.isEmpty {
                         Text(conflicts.joined(separator: ". ")).font(.caption).foregroundStyle(.secondary)
@@ -416,12 +416,12 @@ private struct IdentificationChoice: View {
                     Text("Partial identification").font(.footnote).foregroundStyle(.secondary)
                 }
                 Text("Review details").font(.footnote.weight(.semibold)).foregroundStyle(.tint)
-                Text(subtitle.isEmpty ? "Check the type, date and denomination." : subtitle)
+                Text(subtitle.isEmpty ? String(localized: "Check the type, date and denomination.") : subtitle)
                     .font(.footnote).foregroundStyle(.secondary)
             }
         }
         if let missingField {
-            CollectorNotice(title: missingField, message: "Confirm it in the photos, add a clearer view or leave it blank.",
+            CollectorNotice(title: missingField, message: String(localized: "Confirm it in the photos, add a clearer view or leave it blank."),
                             icon: "questionmark.circle", warning: true)
         }
         if let front = suggestion.details?.obverseLegend, !front.isBlank {
@@ -436,8 +436,8 @@ private struct IdentificationChoice: View {
         }
         if let matches = suggestion.catalogMatches, !matches.isEmpty {
             let count = suggestion.catalogMatchCount ?? matches.count
-            Text(suggestion.catalogEvidence == "design" ? "Compare similar designs" :
-                    count > 1 ? "Compare \(count) possible catalog types" : "Possible catalog match")
+            Text(suggestion.catalogEvidence == "design" ? String(localized: "Compare similar designs") :
+                    count > 1 ? String(localized: "Compare \(count) possible catalog types") : String(localized: "Possible catalog match"))
                 .font(.subheadline.weight(.semibold))
             ForEach(matches) { match in
                 VStack(alignment: .leading, spacing: 6) {
@@ -460,16 +460,16 @@ private struct IdentificationChoice: View {
     }
 
     private var missingField: String? {
-        if suggestion.issuer?.isBlank != false { return "Issuer unclear" }
-        if suggestion.denomination?.isBlank != false { return "Denomination unclear" }
+        if suggestion.issuer?.isBlank != false { return String(localized: "Issuer unclear") }
+        if suggestion.denomination?.isBlank != false { return String(localized: "Denomination unclear") }
         if isRomanImperialCoin(type: suggestion.type, issuer: suggestion.issuer ?? "", title: suggestion.title) {
-            return suggestion.reference?.isBlank == false ? nil : "Exact catalog type unconfirmed"
+            return suggestion.reference?.isBlank == false ? nil : String(localized: "Exact catalog type unconfirmed")
         }
-        if suggestion.year?.isBlank != false { return "Date unclear" }
+        if suggestion.year?.isBlank != false { return String(localized: "Date unclear") }
         let issuer = suggestion.issuer ?? ""
         if suggestion.type == "coin", issuer.localizedCaseInsensitiveContains("United States"),
            suggestion.details?.mintMark?.isBlank != false, (Int(suggestion.year ?? "") ?? 0) >= 1800 {
-            return "Mint mark unconfirmed"
+            return String(localized: "Mint mark unconfirmed")
         }
         return nil
     }
@@ -507,8 +507,8 @@ struct SpecimenIdentificationSheet: View {
                     if let candidates {
                         let compatible = candidates.filter { item.typeLocked != true || $0.type == item.type }
                         if compatible.isEmpty {
-                            Text(enteredLegends ? "No catalog type matched those inscriptions." :
-                                "No match found. A closer photo of each side can help.").foregroundStyle(.secondary)
+                            Text(enteredLegends ? String(localized: "No catalog type matched those inscriptions.") :
+                                String(localized: "No match found. A closer photo of each side can help.")).foregroundStyle(.secondary)
                         }
                         if compatible.count > 1 {
                             Text("Multiple items were detected. Review a match that belongs to this specimen.")

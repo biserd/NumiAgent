@@ -47,6 +47,7 @@ export interface Env {
   GROWTH_APPLE?: string
   GROWTH_APPLE_PROVIDER?: string
   GROWTH_DATAFORSEO_BASIC?: string
+  GROWTH_AUTOPUBLISH?: string
   GROWTH_LIMITS?: string
   GROWTH_WEEKLY?: string
   RESEND_API_KEY?: string

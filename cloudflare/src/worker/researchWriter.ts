@@ -272,11 +272,13 @@ export async function write(env:Env,t:Topic,docs:Evidence[],photo:Plate,links:Re
 const open=`SELECT id base,path,topic,kind,payload,NULL due FROM seo_briefs WHERE state='research'
   UNION ALL SELECT fingerprint,path,subject,kind,payload,due FROM growth_calendar
   WHERE kind='article' AND state='review' AND reviewed IS NULL AND approved IS NULL AND due>?`
+// Keep late assignments eligible for a week. Published dates use actual release time.
+const cutoff=(env:Env,time:number)=>env.GROWTH_AUTOPUBLISH==='web-v2'?time-7*daySeconds:time+300
 async function next(env:Env,time:number,max:number){
   return one<Topic&{detail:string|null}>(env,`SELECT b.*,j.detail FROM (${open}) b
     LEFT JOIN research_inbox i USING(base) LEFT JOIN engine_jobs j ON j.id='writer:'||b.base
-    WHERE i.base IS NULL AND (j.id IS NULL OR (j.state IN ('writing','deferred') AND j.lease<=? AND j.attempts<?))
-    ORDER BY b.due ASC NULLS LAST,coalesce(j.attempts,0),b.path LIMIT 1`,time+300,time,max)
+    WHERE i.base IS NULL AND (j.id IS NULL OR (j.state IN ('writing','deferred','held') AND j.lease<=? AND j.attempts<?))
+    ORDER BY b.due ASC NULLS LAST,coalesce(j.attempts,0),b.path LIMIT 1`,cutoff(env,time),time,max)
 }
 
 // The scheduler can add private packets only. The inbox independently rechecks them.
@@ -286,7 +288,7 @@ export async function researchCycle(env:Env,time:number,http:typeof fetch=fetch)
   const policy=await controls(env)
   if(!policy||policy.paused||policy.mode<2)return
   await processResearch(env,time)
-  const max=3
+  const max=env.GROWTH_AUTOPUBLISH==='web-v2'?6:3
   await run(env,`UPDATE engine_jobs SET state='held',finished=?,detail='Final research lease expired. Check inbox and provider receipts'
     WHERE kind='cloud-research' AND state='writing' AND lease<=? AND attempts>=?`,time,time,max)
   const t=await next(env,time,max)
@@ -299,7 +301,7 @@ export async function researchCycle(env:Env,time:number,http:typeof fetch=fetch)
   const claim=await one<{attempts:number}>(env,`INSERT INTO engine_jobs(id,kind,state,due,attempts,lease,detail)
     VALUES(?,'cloud-research','writing',?,1,?,?)
     ON CONFLICT(id) DO UPDATE SET attempts=attempts+1,state='writing',finished=NULL,lease=excluded.lease
-    WHERE state IN ('writing','deferred') AND lease<=? AND attempts<? RETURNING attempts`,id,time,time+1800,t.topic,time,max)
+    WHERE state IN ('writing','deferred','held') AND lease<=? AND attempts<? RETURNING attempts`,id,time,time+1800,t.topic,time,max)
   if(!claim)return
   const attempt=claim.attempts
   let state='done',detail='Submitted for editorial review',waiting=false
@@ -307,17 +309,17 @@ export async function researchCycle(env:Env,time:number,http:typeof fetch=fetch)
     const rows=await all<Related>(env,`SELECT path,title,json_extract(record,'$.keyword') keyword,record FROM growth_guides WHERE approved_on IS NOT NULL`)
     const links=related(t,rows)
     const photo=await illustrate(env,t)
-    const docs=await collectEvidence(env,t,links,time,http)
+    const docs=await collectEvidence(env,t,links,time,http,attempt)
     const reading=await write(env,t,docs,photo,links,time,attempt,t.detail??'')
     const record=await run(env,`INSERT OR IGNORE INTO research_inbox(base,body) SELECT base,? FROM (${open}) WHERE base=? AND
       EXISTS(SELECT 1 FROM engine_control WHERE paused=0 AND mode>=2)
       AND EXISTS(SELECT 1 FROM engine_jobs WHERE id=? AND attempts=? AND state='writing')`,
-      JSON.stringify(reading),time+300,t.base,id,attempt)
+      JSON.stringify(reading),cutoff(env,time),t.base,id,attempt)
     if(!record.meta.changes)throw new Hold('Assignment already submitted, paused or changed')
     await processResearch(env,time)
     const receipt=await one<{status:string}>(env,'SELECT status FROM research_inbox WHERE base=?',t.base)
     if(receipt?.status!=='accepted')throw new Hold('Check intake status')
-    detail=reading.sources.length+' sources and verified image. Awaiting editorial approval'
+    detail=reading.sources.length+' sources and verified image. Ready for release checks'
   }catch(error){
     waiting=error instanceof WaitingForBudget
     state=!waiting&&attempt>=max?'held':'deferred'

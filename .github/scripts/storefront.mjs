@@ -1,25 +1,26 @@
-import { createPrivateKey, sign } from 'node:crypto'
+import { createPrivateKey, sign, createHash } from 'node:crypto'
+import {appleMetrics} from './store-metrics.mjs'
 import {readFileSync} from 'node:fs'
 
 const app = '6835208218'
 const origin = 'https://api.appstoreconnect.apple.com'
 const { ASC_KEY_ID, ASC_ISSUER_ID, ASC_PRIVATE_KEY } = process.env
 
-function signedToken(key) {
+function signedToken(key,kid=ASC_KEY_ID,issuer=ASC_ISSUER_ID) {
   const encode = value => Buffer.from(JSON.stringify(value)).toString('base64url')
   const now = Math.floor(Date.now() / 1000)
-  const header = encode({ alg: 'ES256', kid: ASC_KEY_ID, typ: 'JWT' })
-  const body = encode({ iss: ASC_ISSUER_ID, iat: now, exp: now + 300, aud: 'appstoreconnect-v1' })
+  const header = encode({ alg: 'ES256', kid, typ: 'JWT' })
+  const body = encode({ iss: issuer, iat: now, exp: now + 300, aud: 'appstoreconnect-v1' })
   const signingInput = header + '.' + body
   const signature = sign('sha256', Buffer.from(signingInput), { key, dsaEncoding: 'ieee-p1363' })
   return signingInput + '.' + signature.toString('base64url')
 }
 
 const key=createPrivateKey(ASC_PRIVATE_KEY)
-async function api(path,method='GET',body) {
+async function api(path,method='GET',body,report=false) {
   if (!/^\/v1\/[a-zA-Z]/.test(path)) throw Error('Unexpected API target')
   const r=await fetch(origin+path,{method,redirect:'error',signal:AbortSignal.timeout(30000),
-    headers:{Authorization:'Bearer '+signedToken(key),'Content-Type':'application/json'},
+    headers:{Authorization:'Bearer '+(report&&process.env.REPORT_PRIVATE_KEY?signedToken(createPrivateKey(process.env.REPORT_PRIVATE_KEY),process.env.REPORT_KEY_ID,process.env.REPORT_ISSUER_ID):signedToken(key)),'Content-Type':'application/json'},
     body:body&&JSON.stringify(body)})
   if(r.status===204)return
   const json=await r.json()
@@ -70,3 +71,35 @@ if(process.env.OPERATION==='prepare'){
   }
 }
 if(process.env.OPERATION==='status')for(const p of pages)await inspect(p)
+if(process.env.OPERATION==='sync'){
+  if(!published)throw Error('No public iOS version')
+  const states=[]
+  for(const [intent,name] of specs){
+    const page=pages.find(p=>p.attributes.name===name)
+    if(!page)continue
+    const result=await inspect(page)
+    if(!result)continue
+    const url=new URL(page.attributes.url)
+    const ppid=url.searchParams.get('ppid')
+    if(url.origin!=='https://apps.apple.com'||!url.pathname.endsWith('/id'+app)||!ppid)throw Error('Unexpected Apple product page')
+    const status=result.v.attributes.state,visible=page.attributes.visible===true
+    let verified=false
+    if(status==='APPROVED'&&visible){
+      const r=await fetch(url,{redirect:'manual',signal:AbortSignal.timeout(15000)})
+      verified=r.ok&&/NumiAgent/i.test(await r.text())
+    }
+    states.push({intent,ppid,status,visible,verified})
+  }
+  const {reports,results}=await appleMetrics(path=>api('/v1/'+path,'GET',undefined,true),specs)
+  const data=JSON.stringify({version:published.attributes.versionString,reports,pages:states,results})
+  const audience='https://numiagent.com/aso/'+createHash('sha256').update(data).digest('hex')
+  const oidc=new URL(process.env.ACTIONS_ID_TOKEN_REQUEST_URL)
+  oidc.searchParams.set('audience',audience)
+  const token=await fetch(oidc,{redirect:'error',headers:{Authorization:'Bearer '+process.env.ACTIONS_ID_TOKEN_REQUEST_TOKEN}})
+  if(!token.ok)throw Error('GitHub attestation unavailable')
+  const {value}=await token.json()
+  const response=await fetch('https://numiagent.com/api/v1/internal/store-results',{method:'POST',redirect:'error',
+    headers:{'Content-Type':'application/json',Authorization:'Bearer '+value},body:data,signal:AbortSignal.timeout(20000)})
+  if(!response.ok)throw Error('Store sync unavailable '+response.status)
+  console.log('Synchronized',states.length,'pages with',results.length,'daily totals. Reports:',reports)
+}

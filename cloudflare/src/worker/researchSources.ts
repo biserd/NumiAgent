@@ -7,6 +7,55 @@ import {keywordAuth,reserve,settle} from './growthSources'
 // These are discovery starting points, never evidence until retrieved and read.
 const seeds:[string,string[]][]=[
   ["nickel|jefferson",[
+    'https://www.ngccoin.com/coin-grading-guide/grading-jefferson-five-cents/',
+    'https://www.ngccoin.com/news/article/6752/learn-grading-full-steps-nickels/',
+    'https://www.ngccoin.com/news/article/1019/Wartime-silver-nickels/',
+    'https://coinweek.com/coin-collecting-strategies-building-ultimate-20th-century-type-set-part-2-nickels-dimes/',
+    'https://www.ngccoin.com/coin-explorer/united-states/nickels/jefferson-five-cents-1938-date/819418/1940-rev-of-40-5c-pf/'
+  ]],
+  ["dime|roosevelt",[
+    'https://www.ngccoin.com/coin-explorer/united-states/dimes/roosevelt-dimes-1946-date/',
+    'https://www.ngccoin.com/coin-grading-guide/grading-roosevelt-dimes/',
+    'https://www.ngccoin.com/coin-explorer/united-states/dimes/roosevelt-dimes-1946-date/78651/1965-10c-ms/',
+    'https://coinweek.com/coin-collecting-strategies-building-ultimate-20th-century-type-set-part-2-nickels-dimes/',
+    'https://www.money.org/roosevelt-dimes-2/'
+  ]],
+  ["kennedy|half dollar",[
+    'https://www.ngccoin.com/coin-explorer/united-states/half-dollars/kennedy-half-dollars-1964-date/',
+    'https://www.ngccoin.com/coin-explorer/united-states/half-dollars/kennedy-half-dollars-1964-date/16757/1990-p-50c-ms/',
+    'https://www.ngccoin.com/coin-grading-guide/grading-kennedy-half-dollars/',
+    'https://coinweek.com/1998-p-kennedy-half-dollar-a-collectors-guide/',
+    'https://www.ngccoin.com/price-guide/united-states/half-dollars/'
+  ]],
+  ["1943|1944",[
+    'https://www.usmint.gov/news/press-releases/19990308-special-1943-copper-penny',
+    'https://coinweek.com/1944-lincoln-cent-a-collectors-guide/',
+    'https://www.money.org/money-museum/virtual-exhibits-1943-1944cents/',
+    'https://coinweek.com/collecting-1943-lincoln-steel-cents/',
+    'https://www.ngccoin.com/news/article/11417/collecting-1944-cents/',
+    'https://coinweek.com/1943-lincoln-steel-cent-history-value/',
+    'https://www.ngccoin.com/coin-explorer/united-states/cents/lincoln-cents-wheat-reverse-1909-1958/818997/1943-1c-ms/?des=ms'
+  ]],
+  ["eisenhower",[
+    'https://www.usmint.gov/learn/coins-and-medals/circulating-coins/dollar-coins',
+    'https://www.ngccoin.com/coin-grading-guide/grading-ike-dollars/',
+    'https://coinweek.com/eisenhower-dollar-1971-1978-a-collectors-guide/',
+    'https://coinweek.com/1972-eisenhower-dollar-a-collectors-guide/',
+    'https://www.usmint.gov/learn/history/historical-documents/1970-coinage-law',
+    'https://coinweek.com/1978-d-eisenhower-dollar-a-collectors-guide/',
+    'https://www.ngccoin.com/news/article/812/1972-Eisenhower-Ike-Dollar-Types/',
+    'https://www.ngccoin.com/coin-explorer/united-states/dollars/eisenhower-dollars-1971-1978/'
+  ]],
+  ["2009",[
+    'https://www.usmint.gov/learn/coins-and-medals/circulating-coins/penny/lincoln-bicentennial-one-cent-coins',
+    'https://coinweek.com/2009-lincoln-cent-presidency-a-collectors-guide/',
+    'https://coinweek.com/lincoln-bicentennial-cent-2009-a-collectors-guide/',
+    'https://coinweek.com/2009-lincoln-bicentennial-cent-professional-life-a-collectors-guide/',
+    'https://www.ngccoin.com/coin-explorer/united-states/cents/lincoln-cents-bicentennial-and-shield-reverse-2009-date/',
+    'https://www.usmint.gov/news/press-releases/20091112-mint-releases-fourth-lincoln-bicentennial-one-cent-coin',
+    'https://www.usmint.gov/learn/coins-and-medals/circulating-coins/penny/lincoln-bicentennial-one-cent-coins/formative-years-in-indiana'
+  ]],
+  ["nickel|jefferson",[
     'https://coinweek.com/jefferson-nickel-five-cent-1938-2003-history-value/',
     'https://www.ngccoin.com/coin-explorer/united-states/nickels/jefferson-five-cents-1938-date/',
     'https://www.pcgs.com/coinfacts/category/nickels/jefferson-nickel/type-1-original-design-vintage/678',
@@ -191,15 +240,16 @@ export function related(t:Topic,rows:Related[]){
 
 // Fetch at most one page of Google results. Only allowlisted editorial URLs can be opened.
 // Search snippets, collector material and provider credentials never enter the model.
-async function discover(env:Env,t:Topic,time:number,http:typeof fetch):Promise<string[]>{
+async function discover(env:Env,t:Topic,time:number,http:typeof fetch,variant=0):Promise<string[]>{
   if(env.APP_MODE!=='production'||!env.GROWTH_DATAFORSEO_BASIC)return []
-  const id='organic:'+t.base
-  const file='editorial/discovery/'+t.base+'.json'
+  const suffix=variant?'-'+variant:''
+  const id='organic:'+t.base+suffix
+  const file='editorial/discovery/'+t.base+suffix+'.json'
   const cached=await env.PHOTOS.get(file)
   if(cached)return cached.json<string[]>()
   if(await one(env,'SELECT 1 FROM engine_spend WHERE id=?',id))return []
   const auth=keywordAuth(env.GROWTH_DATAFORSEO_BASIC)
-  const opts={headers:{Authorization:auth,'Content-Type':'application/json'},redirect:'error' as const}
+  const opts={headers:{Authorization:auth,'Content-Type':'application/json'},redirect:'manual' as const}
   const endpoint='https://api.dataforseo.com/v3/'
   const r=await http(endpoint+'appendix/user_data',{...opts,signal:AbortSignal.timeout(15000)})
   if(!r.ok){await r.body?.cancel();return []}
@@ -210,7 +260,7 @@ async function discover(env:Env,t:Topic,time:number,http:typeof fetch):Promise<s
   if(!await reserve(env,'dataforseo',id,10000,'USD micros',time))return []
   let actual:number|null=null
   try{
-    const input={keyword:t.topic.replace(/[^a-zA-Z0-9 .-]/g,' ').slice(0,115)+' coin identification',depth:10,location_code:2840,language_code:'en'}
+    const input={keyword:t.topic.replace(/[^a-zA-Z0-9 .-]/g,' ').slice(0,115)+[' coin identification',' site:coinweek.com collectors guide',' site:ngccoin.com coin explorer'][variant],depth:10,location_code:2840,language_code:'en'}
     const response=await http(endpoint+'serp/google/organic/live/advanced',{...opts,method:'POST',signal:AbortSignal.timeout(30000),body:JSON.stringify([input])})
     if(!response.ok)throw Error()
     const result=await response.json<{cost:number;status_code:number;tasks:{status_code:number;result:{items:{type:string;url:string}[]}[]}[]}>()
@@ -285,22 +335,32 @@ async function read(url:string,topic:string,http:typeof fetch){
 export function sufficient(list:Evidence[]){
   return list.length>=10&&new Set(list.map(x=>publisher(x.url))).size>=3&&list.some(x=>primary(x.url))
 }
-export async function collectEvidence(env:Env,t:Topic,links:Related[],time:number,http:typeof fetch=fetch){
+export async function collectEvidence(env:Env,t:Topic,links:Related[],time:number,http:typeof fetch=fetch,attempt=1){
   const packet=JSON.parse(t.payload)
   const focus=(t.topic+' '+t.path).replace(/-/g,' ').toLowerCase()
   const required=requiredPages(t)
   const extra=required.length?[]:await discover(env,t,time,http).catch(()=>[])
+  // A retry can widen discovery twice. Only full, separately read documents count.
+  if(!required.length&&attempt>1){
+    const variant=attempt<3?1:2
+    extra.push(...await discover(env,t,time,http,variant).catch(()=>[]))
+  }
   const local=[...(packet.guide?.sources??[]),...links.flatMap(g=>JSON.parse(g.record).sources??[])].map(x=>x.url as string)
   const pool=unique((required.length?required:['https://uscode.house.gov/us/usc/t31/s5112/',...extra,...local,...seeds.filter(([pattern])=>new RegExp(pattern).test(focus)).flatMap(([,u])=>u)])
     .map(safeSource).filter((x):x is string=>!!x))
   const evidence:Evidence[]=[]
-  for(let i=0;i<Math.min(36,pool.length);i+=4){
+  // Rotate long seed lists without displacing the primary or the issue-specific URLs.
+  if(!required.length&&attempt>1&&pool.length>36){
+    const start=1+extra.length
+    pool.push(...pool.splice(start,((attempt-1)*8)%Math.max(1,pool.length-start)))
+  }
+  for(let i=0;i<Math.min(44,pool.length);i+=4){
     const group=await Promise.all(pool.slice(i,i+4).map(url=>read(url,focus,http).catch(()=>undefined)))
     for(const row of group){
       if(!row||evidence.some(x=>x.url.split('?')[0].replace(/\/$/,'')===row.url.split('?')[0].replace(/\/$/,'')||x.excerpt===row.excerpt))continue
       evidence.push(row)
     }
-    if(evidence.length>=14&&sufficient(evidence))break
+    if(evidence.length>=14&&sufficient(evidence)&&(!packet.guide||evidence.some(d=>d.name.includes(packet.guide.period))))break
   }
   if(!sufficient(evidence))throw new Hold('Read '+evidence.length+' documents across '+unique(evidence.map(d=>publisher(d.url))).length+' publishers. Need 10 documents, 3 publishers and a primary institution. Read from '+unique(evidence.map(e=>publisher(e.url))).join(', '))
   // A reviewed outline has its own source list. Do not let a higher SERP

@@ -52,6 +52,7 @@ export async function verified(env:Env,path:string,input:unknown,time:number,tar
   return r
 }
 export async function processResearch(env:Env,time:number){
+  const deadline=env.GROWTH_AUTOPUBLISH==='web-v2'?time-7*daySeconds:time
   const control=await controls(env)
   if(!control||control.paused||control.mode<2)return
   const waiting=await all<{base:string;body:string}>(env,"SELECT base,body FROM research_inbox WHERE status='submitted' ORDER BY submitted LIMIT 6")
@@ -59,7 +60,7 @@ export async function processResearch(env:Env,time:number){
     const b=await one<{id:string;path:string;kind:string;topic:string;parent:string;payload:string;created:number}>(env,
       "SELECT * FROM seo_briefs WHERE id=? AND state='research'",item.base)
     const c=b?null:await one<{id:string;path:string;due:number;payload:string}>(env,
-      "SELECT * FROM growth_calendar WHERE fingerprint=? AND kind='article' AND state='review' AND due>?",item.base,time)
+      "SELECT * FROM growth_calendar WHERE fingerprint=? AND kind='article' AND state='review' AND due>?",item.base,deadline)
     const packet=JSON.parse((b??c)?.payload??'{}')
     const path=b?.path??c?.path
     const reading=path&&await verified(env,path,JSON.parse(item.body),time,c?packet.sources.map((s:{path:string})=>s.path):[])
@@ -85,7 +86,7 @@ export async function processResearch(env:Env,time:number){
       const payload=JSON.stringify(packet)
       const fingerprint=await digest(JSON.stringify([c.id,c.due,'article',c.path,payload]))
       sql.push(env.DB.prepare(`UPDATE growth_calendar SET state='draft',reason=NULL,payload=?,fingerprint=?
-        WHERE id=? AND state='review' AND fingerprint=? AND due>?`).bind(payload,fingerprint,c.id,item.base,time))
+        WHERE id=? AND state='review' AND fingerprint=? AND due>?`).bind(payload,fingerprint,c.id,item.base,deadline))
     }
     if(sql.length){
       const results=await env.DB.batch(sql)

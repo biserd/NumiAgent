@@ -30,12 +30,12 @@ function decide(decision:string){
 <template>
   <div class="desk">
     <template v-if="!activeRow">
-      <h2>Ready for review · {{drafts.length}}</h2>
+      <h2>Pending publication · {{drafts.length}}</h2>
       <p>Check the evidence before publishing. A new guide gets a permanent address. A revision keeps the existing one.</p>
       <button class="row" v-for="d of drafts" :key="d.id" @click="open(d)">
         <small>{{d.kind==='guide'?'New guide':'Revision'}}</small><b>{{d.topic}}</b><span>Review →</span>
       </button>
-      <p v-if="!drafts.length">No drafts need approval. Discovery runs weekly and performance checks run daily.</p>
+      <p v-if="!drafts.length">No pending editions. Discovery runs weekly and performance checks run daily.</p>
       <details v-if="briefs.length"><summary>Awaiting research · {{briefs.length}}</summary>
         <p>These topics need a sourced article, a photograph and related guides before review.</p>
         <p v-for="b of briefs" :key="b.id">{{b.topic}}</p>

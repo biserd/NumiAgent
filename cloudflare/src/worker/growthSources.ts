@@ -52,7 +52,7 @@ export function connections(env:Env) {
     social:!!(env.GROWTH_SOCIAL_WEBHOOK&&env.GROWTH_SOCIAL_TOKEN)}
 }
 async function get(url:string,init:RequestInit={}){
-  const r=await fetch(url,{...init,redirect:'error',signal:AbortSignal.timeout(15000)})
+  const r=await fetch(url,{...init,redirect:'manual',signal:AbortSignal.timeout(15000)})
   if(!r.ok)throw Error('Reporting provider unavailable')
   return r.json<unknown>()
 }
@@ -128,7 +128,7 @@ async function apple(env:Env,time:number){
         const url=new URL(String(attributes.url))
         if(url.protocol!=='https:'||url.username||url.password||url.port)throw Error('Invalid segment location')
         // Signed location from Apple. Never forward App Store credentials to segment storage.
-        const file=await fetch(url,{redirect:'error',signal:AbortSignal.timeout(20000)})
+        const file=await fetch(url,{redirect:'manual',signal:AbortSignal.timeout(20000)})
         if(!file.ok||!file.body||Number(attributes.sizeInBytes)>8000000)throw Error('Segment unavailable')
         const text=await new Response(file.body.pipeThrough(new DecompressionStream('gzip'))).text()
         for(const [d,n] of parseDownloads(text))totals.set(d,n+(totals.get(d)??0)+n)

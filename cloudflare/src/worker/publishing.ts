@@ -94,6 +94,31 @@ function rankedPairs(rows:Source[]){
   }
   return [...curated,...additional.sort((a,b)=>b.score-a.score)]
 }
+// Preserve each failed brief and its receipts. A reserve story inherits only
+// the calendar slot, never source data or publication credentials.
+export async function replaceStalled(env:Env,time:number){
+  const stalled=await one<Slot>(env,`SELECT c.* FROM growth_calendar c JOIN engine_jobs j
+    ON j.id='writer:'||c.fingerprint WHERE c.kind='article' AND c.state='review'
+    AND j.state='held' AND j.attempts>=6 AND c.reviewed IS NULL AND c.approved IS NULL
+    AND c.id NOT LIKE '%-reserve' AND c.due>? AND c.due<?
+    AND NOT EXISTS (SELECT 1 FROM growth_calendar s WHERE s.id=c.id||'-reserve')
+    ORDER BY c.due LIMIT 1`,time-7*daySeconds,time+7*daySeconds)
+  if(!stalled)return
+  const occupied=await all<{path:string;due:number}>(env,"SELECT path,due FROM growth_calendar WHERE kind='article'")
+  const used=new Set(occupied.map(x=>x.path))
+  const alternative=rankedPairs(await sources(env)).find(x=>!used.has(x.packet.article!.path))
+  if(!alternative)return
+  const id=stalled.id+'-reserve',due=stalled.due+60,article=alternative.packet.article!
+  const path=article.path,payload=JSON.stringify(alternative.packet)
+  const fingerprint=await hash({id,due,kind:'article',path,payload})
+  await env.DB.batch([env.DB.prepare(`INSERT OR IGNORE INTO growth_calendar
+    (id,week,due,kind,subject,path,payload,fingerprint,created,state,reason)
+    SELECT ?,week,?,'article',?,?,?,?,?,'review','Research required' FROM growth_calendar
+    WHERE id=? AND state='review' AND fingerprint=? AND EXISTS(SELECT 1 FROM engine_control WHERE mode=3 AND paused=0)`)
+    .bind(id,due,article.keyword,path,payload,fingerprint,time,stalled.id,stalled.fingerprint),
+    env.DB.prepare(`UPDATE growth_calendar SET state='blocked',reason='Research exhausted. Replacement scheduled'
+      WHERE id=? AND state='review' AND EXISTS(SELECT 1 FROM growth_calendar WHERE id=?)`).bind(stalled.id,id)])
+}
 export async function planCalendar(env:Env,time:number){
   const rows=await sources(env)
   const pairs=rankedPairs(rows)
@@ -187,7 +212,7 @@ export async function releaseCalendar(env:Env,time:number){
   const policy=await controls(env)
   if(!policy||policy.paused||policy.mode!==3)return 'Disabled'
   await run(env,`UPDATE growth_calendar SET state='expired',reason='No timely approval or missed release window'
-    WHERE ((state='draft' OR (state='review' AND kind='article')) AND due<=?) OR (state='approved' AND due<=?)`,time,time-daySeconds)
+    WHERE (kind!='article' OR ?=0) AND (((state='draft' OR (state='review' AND kind='article')) AND due<=?) OR (state='approved' AND due<=?))`,env.GROWTH_AUTOPUBLISH==='web-v2'?1:0,time,time-daySeconds)
   const due=await all<Slot>(env,"SELECT * FROM growth_calendar WHERE state='approved' AND due<=? ORDER BY due LIMIT 9",time)
   let released=0
   for(const s of due){

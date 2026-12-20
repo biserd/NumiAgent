@@ -94,7 +94,7 @@ export async function research(env:Pick<Env,'DB'|'FIRECRAWL_API_KEY'|'RESEARCH_W
     if(!claim.meta.changes) continue
     let cost:number|null=null
     try {
-      const response=await http('https://api.firecrawl.dev/v2/scrape',{method:'POST',redirect:'error',
+      const response=await http('https://api.firecrawl.dev/v2/scrape',{method:'POST',redirect:'manual',
         headers:{Authorization:'Bearer '+env.FIRECRAWL_API_KEY,'Content-Type':'application/json',
           'x-request-id':['numi',env.APP_MODE,week,tasks.indexOf(job)].join('-')},
         body:JSON.stringify({alexandria:[{provider,capability,options}],timeout:18000}),signal:AbortSignal.timeout(25000)})

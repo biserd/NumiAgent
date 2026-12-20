@@ -4,6 +4,22 @@ import { localServer } from './server.mjs'
 let server:Awaited<ReturnType<typeof localServer>>
 test.beforeAll(async()=>{test.setTimeout(300000);server=await localServer(8792)})
 test.afterAll(()=>server?.close())
+test('WebMCP searches public guides only on public pages',async({page})=>{
+  await page.addInitScript(()=>{
+    Object.defineProperty(document,'modelContext',{value:{registerTool(tool:unknown){
+      Object.assign(window,{publicTool:tool})
+    }}})
+  })
+  await page.goto(server.url+'/')
+  await page.waitForFunction(()=>Object.hasOwn(window,'publicTool'))
+  const links=await page.evaluate(async()=>{
+    const tool=(window as any).publicTool
+    return JSON.parse(await tool.execute({topic:'Roman coins'})).results
+  })
+  expect(links.map((l:{url:string})=>l.url)).toContain(server.url+'/blog/identify-roman-coins')
+  await page.goto(server.url+'/app',{waitUntil:'networkidle'})
+  expect(await page.evaluate(()=>Object.hasOwn(window,'publicTool'))).toBe(false)
+})
 test('Private center, review queue and account-free collector tools',async({page})=>{
   const base=server.url
   const post=async (path:string,data:unknown)=>page.request.post(base+'/api/v1/'+path,{headers:{Origin:base},data})

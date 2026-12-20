@@ -1,5 +1,23 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import {wantsMarkdown} from '../src/worker/reader.ts'
+import {guideTool} from '../src/web/publicTools.ts'
+
+test('reader mode requires explicit Markdown with a positive preference',()=>{
+  for(const value of [null,'*/*','text/*','text/markdown;q=0','text/markdown;q=bad','text/markdown;q=0.1,text/html','text/html,text/markdown'])
+    assert.equal(wantsMarkdown(value),false,value)
+  for(const value of ['text/markdown','TEXT/MARKDOWN; q=1, */*;q=0.1','text/html;q=0.2,text/markdown;q=0.8'])
+    assert.equal(wantsMarkdown(value),true,value)
+})
+
+test('browser tool looks up only supplied public guides without a network or a session',async()=>{
+  const guide={title:'Cómo identificar monedas',description:'Colección',url:'https://numiagent.com/es/blog'}
+  const tool=guideTool([guide])
+  assert.equal(tool.annotations.readOnlyHint,true)
+  assert.deepEqual(JSON.parse(await tool.execute({topic:'coleccion'})).results,[guide])
+  assert.deepEqual(JSON.parse(await tool.execute({topic:'personal@example.org'})).results,[])
+  await assert.rejects(tool.execute({topic:' '.repeat(150)}))
+})
 import { encode, decode } from 'jpeg-js'
 import { cardDetails } from '../src/web/cardDetails.ts'
 import { guideIssueChoices, numistaGuide, numistaType } from '../src/worker/numistaGuide.ts'

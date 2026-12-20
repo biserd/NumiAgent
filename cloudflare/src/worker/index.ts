@@ -1,5 +1,6 @@
 import {languageOf,localized,original} from '../shared/locale'
 import {translateNext} from './translatePages'
+import { agentDiscovery } from './agentDiscovery'
 import {receiveStore} from './storeSync'
 import {publishWeb} from './autoPublish'
 import {researchCycle} from './researchWriter'
@@ -113,6 +114,9 @@ export default {
           {headers:{'Content-Type':'text/plain; charset=utf-8'}})
       }
       else if (isApi || url.pathname==='/admin/growth') response = await app.fetch(request,env,ctx)
+      else if (url.pathname.startsWith('/.well-known/') || url.pathname==='/auth.md' || url.pathname==='/llms.txt') {
+        response=await agentDiscovery(request,url) ?? (isAgent ? await agentRequest(request,env,ctx) : await env.ASSETS.fetch(request))
+      }
       else if (isAgent) response = await agentRequest(request,env,ctx)
       else {
         const lang=languageOf(url.pathname)

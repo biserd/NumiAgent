@@ -1,4 +1,5 @@
 import {languages,localized} from '../shared/locale'
+import { wantsMarkdown } from './reader'
 import {pendingLocales} from './translatePages'
 import {servePicture} from './research'
 import {currentRevision} from './seoEditions'
@@ -108,7 +109,8 @@ export async function growthRoute(request:Request,url:URL,env:Env,ctx:ExecutionC
   if(path!==url.pathname) return Response.redirect(url.origin+path+url.search,308)
   // Only canonical public assets. Never cache collection data or a request-specific shell.
   const mutable=dynamicBlog||path==='/reference'||path.startsWith('/reference/')&&!image
-  const cache=env.APP_MODE==='production'&&!mutable&&!feed&&!dynamicBlog&&!sitemap&&path!=='/weekly'?await caches.open('numiagent-reference-i18n-v1'):undefined
+  const cache=env.APP_MODE==='production'&&!mutable&&!feed&&!dynamicBlog&&!sitemap&&path!=='/weekly'&&!wantsMarkdown(request.headers.get('Accept'))
+    ?await caches.open('numiagent-reference-i18n-v2'):undefined
   const key=new Request(url.origin+new URL(request.url).pathname)
   let response=await cache?.match(key)
   if(!response){

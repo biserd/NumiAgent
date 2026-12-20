@@ -2,6 +2,8 @@ import {languages,localized,translator,type Dictionary,type Language} from '../s
 import bundled from '../shared/translations.json'
 import {pageDictionary} from './translatePages'
 import { render } from '../../dist-server/render.js'
+import { discoveryLinks, isReaderPage } from './agentDiscovery'
+import { readPublicPage, wantsMarkdown } from './reader'
 import { brand, canonicalOrigin, landingSeo, pageBreadcrumbs, sitePages } from '../web/sitePages'
 import { appStoreUrl, iosLandingPath, launchEmailPath } from '../web/launch'
 import type { Env } from './core'
@@ -84,7 +86,17 @@ export async function publicPage(request:Request,url:URL,env:Env,growth?:GrowthP
     itemListElement:crumbs.map(({href,label},index)=>({'@type':'ListItem',position:index+1,name:t(label),item:canonicalOrigin+localized(href,lang)}))
   })
   const structured=JSON.stringify({'@context':'https://schema.org','@graph':schema}).replace(/</g,'\\u003c')
-  const [shell,markup]=await Promise.all([env.ASSETS.fetch(new URL('/',env.APP_ORIGIN)),render(path,appStoreAvailable,growth,lang,base,extra??{})])
+  const reader=!launchEmail && isReaderPage(path)
+  const links=reader?discoveryLinks(env.APP_ORIGIN)+', <'+canonical+'>; rel="canonical"':''
+  const fragment=render(path,appStoreAvailable,growth,lang,base,extra??{})
+  if(reader && wantsMarkdown(request.headers.get('Accept'))){
+    const body=await readPublicPage(await fragment,canonical)
+    return new Response(request.method==='HEAD'?null:body,{headers:{
+      'Content-Type':'text/markdown; charset=utf-8','Content-Language':lang,'Cache-Control':'public, max-age=60',
+      'Vary':'Accept','Link':links,'Content-Security-Policy':"default-src 'none'; frame-ancestors 'none'; sandbox"
+    }})
+  }
+  const [shell,markup]=await Promise.all([env.ASSETS.fetch(new URL('/',env.APP_ORIGIN)),fragment])
   if (!shell.ok) throw new Error('Public HTML shell is unavailable')
   const output=new HTMLRewriter()
     .on('html',{element(el){el.setAttribute('lang',lang)}})
@@ -129,6 +141,10 @@ export async function publicPage(request:Request,url:URL,env:Env,growth?:GrowthP
       .replace(/(^|;)\s*script-src [^;]+/,'$& https://www.googletagmanager.com')
       .replace(/(^|;)\s*connect-src [^;]+/,'$& https://*.google-analytics.com https://*.analytics.google.com https://www.googletagmanager.com')
       .replace(/(^|;)\s*img-src [^;]+/,'$& https://*.google-analytics.com https://www.googletagmanager.com'))
+  }
+  if(reader){
+    headers.append('Vary','Accept')
+    headers.set('Link',links+', <'+canonical+'>; rel="alternate"; type="text/markdown"')
   }
   headers.set('Content-Language',lang)
   headers.delete('ETag')

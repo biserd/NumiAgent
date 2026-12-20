@@ -1,8 +1,9 @@
 import { createApp, createSSRApp } from 'vue'
 import PublicSite from './PublicSite.vue'
 import { sitePages } from './sitePages'
+import { registerGuideSearch } from './publicTools'
 import { launchEmailPath } from './launch'
-import { languageOf, original, languages, type Language, type Dictionary } from '../shared/locale'
+import { languageOf, original, languages, localized, translator, type Language, type Dictionary } from '../shared/locale'
 import { localize } from './localization'
 import './style.css'
 
@@ -31,6 +32,12 @@ async function start(){
     const growth=state?.textContent?JSON.parse(state.textContent):undefined
     state?.remove()
     localize(mount(PublicSite,{path,appStoreAvailable:root.dataset.appStoreAvailable==='true',growth}),lang,base,extra).mount(root)
+    if(path!==launchEmailPath && path!=='/weekly')void registerGuideSearch(()=>{
+      const t=translator(lang,base,extra)
+      return Object.entries(sitePages).filter(([,page])=>page.article).map(([href,page])=>({
+        title:t(page.title),description:t(page.description),url:location.origin+localized(href,lang)
+      }))
+    })
   }else{
     if(path==='/app'){
       try{localStorage.setItem('numiagent.language',lang)}catch{/* URL remains authoritative */}

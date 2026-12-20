@@ -28,8 +28,8 @@ test('App Store snapshots use verified rates, deduplicate, and stop at shared li
   const rates={live:{priority_normal:[{cost_type:'per_request',cost:.012},{cost_type:'per_result',cost:.00012}]}}
   let calls=0
   const http=async(url,opts)=>{
-    assert.equal(opts.redirect,'error')
-    if(url.endsWith('user_data'))return Response.json({tasks:[{result:[{price:{dataforseo_labs:{keywords_for_app:rates,app_competitors:rates}}}]}]})
+    assert.equal(opts.redirect,'manual')
+    if(url.endsWith('user_data'))return Response.json({status_code:20000,tasks:[{status_code:20000,result:[{price:{dataforseo_labs:{keywords_for_app:rates,app_competitors:rates}}}]}]})
     const [{app_id,location_code,limit}]=JSON.parse(opts.body)
     assert.equal(location_code,2840)
     assert.equal(limit,100)
@@ -45,8 +45,9 @@ test('App Store snapshots use verified rates, deduplicate, and stop at shared li
   await assert.rejects(refreshStore(env,start,http),/pricing changed/)
   assert.equal(calls,0)
   rates.live.priority_normal[0].cost=.012
+  await assert.rejects(refreshStore(env,start,async()=>new Response(null,{status:302})),/No search purchased/)
   await refreshStore(env,start,http)
-  await refreshStore(env,start,http)
+  assert.match(await refreshStore(env,start,async()=>assert.fail('Cache must skip price lookup')),/cached/)
   assert.equal(calls,6)
   const rows=Object.values(storeQueries).map(sql=>db.prepare(sql).all())
   assert.deepEqual(rows.map(x=>x.length),[1,5,1])

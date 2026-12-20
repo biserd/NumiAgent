@@ -19,7 +19,9 @@ const term=z.object({keyword_data:z.object({keyword:z.string(),location_code:z.l
 const competitor=z.object({app_id:appId,intersections:natural,avg_position:z.number().nonnegative()})
 const limit=100, ceiling=24000
 function checkPrice(value:unknown){
-  const rows=price.parse(value)
+  const parsed=price.safeParse(value)
+  if(!parsed.success)throw new KeywordFailure('Missing Apple Labs tariff. No search purchased.')
+  const rows=parsed.data
   if(rows.length!==2||new Set(rows.map(x=>x.cost_type)).size!==2||
      rows.some(r=>r.cost_type==='per_request'?r.cost>0.012:r.cost_type!=='per_result'||r.cost>0.00012))
     throw new KeywordFailure('App Store pricing changed. Research paused.')
@@ -48,17 +50,25 @@ export async function refreshStore(env:Env,time:number,http:typeof fetch=fetch){
   if(env.APP_MODE!=='production'||!env.GROWTH_DATAFORSEO_BASIC||!policy||policy.paused||policy.mode<2)return 'Disabled'
   const week=monday(time)
   const tasks=[...Object.keys(apps).map(app=>[app,organic]),[own,competitors]]
+  const pending:string[][]=[]
+  for(const [app,kind] of tasks){
+    if(!await one(env,"SELECT 1 FROM aso_snapshots WHERE week=? AND market='us' AND app=? AND kind=?",week,app,kind))pending.push([app,kind])
+  }
+  await run(env,"DELETE FROM aso_snapshots WHERE week<date(?,'-365 days')",week)
+  if(!pending.length)return 'All App Store snapshots cached. No provider calls.'
   const headers={Authorization:keywordAuth(env.GROWTH_DATAFORSEO_BASIC),'Content-Type':'application/json'}
   const base='https://api.dataforseo.com/v3/'
-  const opts={headers,redirect:'error' as const}
-  const rates=await http(base+'appendix/user_data',{...opts,signal:AbortSignal.timeout(10000)})
-  if(!rates.ok)throw new KeywordFailure('Check DataForSEO pricing access')
-  const response=await rates.json<{tasks?:{result?:{price?:{dataforseo_labs?:Record<string,{live?:{priority_normal?:unknown}}>}}[]}[]}>()
+  // The deployed compatibility date supports manual redirect handling.
+  // Reject every non-2xx response without forwarding Authorization.
+  const opts={headers,redirect:'manual' as const}
+  const rates=await http(base+'appendix/user_data',{...opts,method:'GET',signal:AbortSignal.timeout(20000)}).catch(()=>null)
+  if(!rates?.ok)throw new KeywordFailure('Apple Labs rate check failed. No search purchased.')
+  const response=await rates.json<{status_code:number;tasks?:{status_code:number;result?:{price?:{dataforseo_labs?:Record<string,{live?:{priority_normal?:unknown}}>}}[]}[]}>().catch(()=>null)
+  if(response?.status_code!==20000||response.tasks?.[0]?.status_code!==20000)throw new KeywordFailure('Unverified Apple Labs rate response. No search purchased.')
   const costs=response.tasks?.[0]?.result?.[0]?.price?.dataforseo_labs
   for(const kind of [organic,competitors])checkPrice(costs?.[kind]?.live?.priority_normal)
   let count=0
-  for(const [app,kind] of tasks){
-    if(await one(env,"SELECT 1 FROM aso_snapshots WHERE week=? AND market='us' AND app=? AND kind=?",week,app,kind))continue
+  for(const [app,kind] of pending){
     const id=['aso',week,'us',kind,app].join(':')
     const current=await controls(env)
     if(!current||current.paused||current.mode<2)break
@@ -82,7 +92,6 @@ export async function refreshStore(env:Env,time:number,http:typeof fetch=fetch){
       throw new KeywordFailure(e instanceof KeywordFailure?e.message:'Check App Store research receipt. No automatic repeat charge.')
     }
   }
-  await run(env,"DELETE FROM aso_snapshots WHERE week<date(?,'-365 days')",week)
   return count+' App Store snapshots saved. Cached or budget-limited requests skipped.'
 }
 

@@ -15,9 +15,10 @@ const finished=(e:Edition)=>seed[e.path]===e.edition||e.ready===1
 export async function pendingLocales(env:Env){
   return new Set((await all<Edition>(env,active)).filter(e=>!finished(e)).map(e=>e.path))
 }
-export async function pageDictionary(env:Env,path:string){
+export async function pageDictionary(env:Env,path:string,pending=new Set<string>()){
   const entries=await all<Edition&{copy:string|null}>(env,active.replace('s.*,','s.*,CASE WHEN s.path=? THEN l.translations END copy,'),path)
-  if(entries.some(e=>e.path===path&&!finished(e)))return null
+  for(const e of entries)if(!finished(e))pending.add(e.path)
+  if(pending.has(path))return null
   const data:Dictionary=Object.create(null)
   for(const row of entries)if(row.ready)Object.assign(data,JSON.parse(row.copy??row.headings??'{}'))
   return data
@@ -35,7 +36,8 @@ export function copyKeys(value:unknown,out=new Set<string>()){
 const numbers=(s:string)=>(s.match(/\d+(?:[.,]\d+)*/g)??[]).map(x=>x.replaceAll(',','.')).sort().join('|')
 export function validPair(text:string,v:unknown):v is [string,string]{
   return Array.isArray(v)&&v.length===2&&v.every(s=>typeof s==='string'&&s.trim()&&s.length<=text.length*3+60&&
-    !/[<>{}\u0000-\u001f]|https?:|www\.|[$€£¥]/i.test(s)&&numbers(s)===numbers(text)&&
+    !/[<>{}\u0000-\u001f]|https?:|www\./i.test(s)&&
+    (text.match(/[$€£¥]/g)??[]).join('')===(s.match(/[$€£¥]/g)??[]).join('')&&numbers(s)===numbers(text)&&
     !(/\b(?:precio|valor|preço|rara|raro|subasta|leilão)\b/i.test(s)&&!/\b(?:price|worth|value|rare|auction|sale)\b/i.test(text)))
 }
 const instruction=`Reasoning: low

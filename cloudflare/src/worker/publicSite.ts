@@ -21,7 +21,13 @@ export async function publicPage(request:Request,url:URL,env:Env,growth?:GrowthP
     return Response.redirect(destination,308)
   }
   const dynamic=growth&&(growth.guide||growth.comparison||growth.revision||growth.posts||path==='/reference')
-  const extra=dynamic?await pageDictionary(env,path):{}
+  const pending=new Set<string>()
+  const extra=dynamic?await pageDictionary(env,path,pending):{}
+  if(lang!=='en'&&growth&&pending.size){
+    // A newly published English edition can arrive before its localized teaser.
+    growth={...growth,links:growth.links.filter(l=>!pending.has(l.path)),
+      posts:growth.posts?.filter(p=>!pending.has(p.path))}
+  }
   if(!extra&&lang!=='en')return new Response(null,{status:302,headers:{Location:url.href,'Cache-Control':'no-store','X-Robots-Tag':'noindex'}})
   const base=bundled as unknown as Dictionary
   const t=translator(lang,base,extra??{})

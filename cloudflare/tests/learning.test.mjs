@@ -862,6 +862,9 @@ test('localized publication uses a live edition, one reservation and the shared 
   Object.assign(env,{APP_MODE:'production',GROWTH_AUTOPUBLISH:'web-v2',GROWTH_LIMITS:JSON.stringify({dataforseo:[2e6,2e6,1e7]}),
     AI:{run:async()=>{calls++;return {response:{0:'Moneda de prueba|Moeda de teste',1:'Texto de prueba|Texto de teste'},usage:{prompt_tokens:200,completion_tokens:70}}}}})
   assert.ok((await pendingLocales(env)).has(path))
+  const waiting=new Set()
+  await pageDictionary(env,'/reference',waiting)
+  assert.ok(waiting.has(path))
   db.prepare('INSERT INTO engine_spend VALUES(?,?,?,?,?,?,?)').run('fixture','dataforseo',dayKey(baseTime),9999999,null,'USD micros','reserved')
   await translateNext(env,baseTime)
   assert.equal(calls,0)

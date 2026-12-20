@@ -30,7 +30,8 @@ export async function checkReadiness(base){
     assert.ok((await response.text()).includes('/'+lang.toLowerCase()+'/blog/'))
   }
   assert.equal((await fetch(base+'/.well-known/search?q='+('a'.repeat(101)))).status,400)
-  assert.doesNotMatch(await (await get('/.well-known/search?q=neverecho123456')).text(),/neverecho123456/)
+  const empty=await (await get('/.well-known/search?q=neverecho123456')).text()
+  assert.equal(empty,'# Search results\n\nNo results found.\n')
   const card=await read('/.well-known/mcp/server-card.json')
   assert.equal(card.transport.endpoint,base+'/mcp')
   const resource=await read('/.well-known/oauth-protected-resource/mcp')

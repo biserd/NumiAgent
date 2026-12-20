@@ -20,7 +20,38 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # Keep simulator boot off the signing host (actions/runner-images#15553).
+  consent:
+    if: github.ref == 'refs/heads/main'
+    runs-on: macos-26
+    timeout-minutes: 30
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.6.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: ios
+          persist-credentials: false
+      - name: Verify native guest photo consent before signing
+        run: |
+          set -euo pipefail
+          xcodebuild -version
+          simulator_sdk="$(xcrun --sdk iphonesimulator --show-sdk-version)"
+          simulator="$(xcrun simctl list devices available -j | python3 -c '
+          import json, sys
+          runtime = "com.apple.CoreSimulator.SimRuntime.iOS-" + sys.argv[1].replace(".", "-")
+          phones = [d for d in json.load(sys.stdin)["devices"].get(runtime, []) if d["name"].startswith("iPhone")]
+          assert phones, "No iPhone simulator is installed for the selected SDK"
+          print(next((d for d in phones if "Pro Max" in d["name"]), phones[0])["udid"])
+          ' "$simulator_sdk")"
+          xcrun simctl boot "$simulator"
+          xcodebuild -project ios/NumiAgent.xcodeproj -scheme NumiAgent -configuration Debug \
+            -destination "platform=iOS Simulator,id=$simulator" -derivedDataPath "$RUNNER_TEMP/numiagent-consent" \
+            -parallel-testing-enabled NO -test-iterations 3 \
+            -only-testing:NumiAgentUITests/GuestV1Tests/testGuestSearchUsesInlineConsentAndFillsRecord \
+            CODE_SIGNING_ALLOWED=NO test
   upload:
+    needs: consent
     if: github.ref == 'refs/heads/main'
     runs-on: xcode-27
     environment: app-store
@@ -91,24 +122,6 @@ jobs:
                   raise SystemExit(f"The guest photo endpoint at {guest_origin} returned an unexpected validation result")
           print("Guest photo endpoint verified at " + guest_origin)
           PY
-      - name: Verify native guest photo consent before signing
-        run: |
-          set -euo pipefail
-          xcodebuild -version
-          simulator_sdk="$(xcrun --sdk iphonesimulator --show-sdk-version)"
-          simulator="$(xcrun simctl list devices available -j | python3 -c '
-          import json, sys
-          runtime = "com.apple.CoreSimulator.SimRuntime.iOS-" + sys.argv[1].replace(".", "-")
-          phones = [d for d in json.load(sys.stdin)["devices"].get(runtime, []) if d["name"].startswith("iPhone")]
-          assert phones, "No iPhone simulator is installed for the selected SDK"
-          print(next((d for d in phones if "Pro Max" in d["name"]), phones[0])["udid"])
-          ' "$simulator_sdk")"
-          xcrun simctl boot "$simulator"
-          xcodebuild -project ios/NumiAgent.xcodeproj -scheme NumiAgent -configuration Debug \
-            -destination "platform=iOS Simulator,id=$simulator" -derivedDataPath "$RUNNER_TEMP/numiagent-consent" \
-            -parallel-testing-enabled NO -test-iterations 3 \
-            -only-testing:NumiAgentUITests/GuestV1Tests/testGuestSearchUsesInlineConsentAndFillsRecord \
-            CODE_SIGNING_ALLOWED=NO test
       - name: Archive, sign, and upload
         env:
           IOS_CERTIFICATE_BASE64: ${{ secrets.IOS_CERTIFICATE_BASE64 }}

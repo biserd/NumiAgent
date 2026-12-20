@@ -1,5 +1,5 @@
 import { createPrivateKey, sign } from 'node:crypto'
-import { setTimeout as wait } from 'node:timers/promises'
+import {readFileSync} from 'node:fs'
 
 const app = '6835208218'
 const origin = 'https://api.appstoreconnect.apple.com'
@@ -36,5 +36,37 @@ for (const v of versions){
 }
 console.log('Custom pages',pages.length)
 for(const page of pages)console.log(page.attributes.name,page.attributes.visible)
-const builds=await list('builds?limit=3&sort=-uploadedDate')
+const builds=await api('/v1/builds?filter[app]='+app+'&limit=3&sort=-uploadedDate')
 console.log('Recent builds',builds.map(b=>b.attributes.version+' '+b.attributes.processingState).join(', '))
+
+const specs=JSON.parse(readFileSync('storefront/pages.json','utf8'))
+const relationship=(type,id)=>({data:{type,id}})
+const create=(type,attributes,relationships)=>api('/v1/'+type,'POST',{data:{type,attributes,relationships}})
+const change=(type,id,attributes,relationships)=>api('/v1/'+type+'/'+id,'PATCH',{data:{type,id,attributes,relationships}})
+const appRel={app:relationship('apps',app)}
+const published=versions.find(v=>['READY_FOR_SALE','READY_FOR_DISTRIBUTION'].includes(v.attributes.appStoreState))
+let target=versions.find(v=>v.attributes.versionString==='1.0.1')
+async function inspect(page){
+  const [v]=await api('/v1/appCustomProductPages/'+page.id+'/appCustomProductPageVersions')
+  if(!v){console.log('No version',page.attributes.name);return}
+  const locales=await api('/v1/appCustomProductPageVersions/'+v.id+'/appCustomProductPageLocalizations')
+  console.log('Page status',page.attributes.name,v.attributes.state,locales.map(l=>l.attributes.locale).join(','),page.attributes.url)
+  return {v,locales}
+}
+if(process.env.OPERATION==='prepare'){
+  if(published?.attributes.versionString!=='1.0')throw Error('Verify live version')
+  if(!target){
+    if(versions.some(v=>v!==published))throw Error('Check existing version')
+    try{target=await create('appStoreVersions',{platform:'IOS',versionString:'1.0.1',releaseType:'MANUAL'},appRel)
+      console.log('Created 1.0.1 draft')}catch(e){console.error(e.message);process.exitCode=1}
+  }
+  for(const [,name,,] of specs){
+    let p=pages.find(x=>x.attributes.name===name)
+    if(!p){
+      p=await create('appCustomProductPages',{name},{...appRel,appStoreVersionTemplate:relationship('appStoreVersions',published.id)})
+      pages.push(p)
+    }
+    await inspect(p)
+  }
+}
+if(process.env.OPERATION==='status')for(const p of pages)await inspect(p)

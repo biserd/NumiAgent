@@ -18,6 +18,19 @@ export async function checkReadiness(base){
     assert.equal(url.origin,base)
     await get(url.pathname,{method:'HEAD'})
   }
+  const directory=await read('/.well-known/ard.json')
+  assert.equal(directory.entries[0].url,base+'/developers/mcp/server.json')
+  assert.ok(directory.entries[0].capabilities.includes('search_catalog'))
+  const search=await get('/.well-known/search?q=roman+coins')
+  assert.match(search.headers.get('content-type'),/^text\/markdown/)
+  assert.match(await search.text(),/\/blog\/identify-roman-coins/)
+  for(const lang of ['es','pt-BR']){
+    const response=await get('/.well-known/search?q=monedas+moedas&lang='+lang)
+    assert.equal(response.headers.get('content-language'),lang)
+    assert.ok((await response.text()).includes('/'+lang.toLowerCase()+'/blog/'))
+  }
+  assert.equal((await fetch(base+'/.well-known/search?q='+('a'.repeat(101)))).status,400)
+  assert.doesNotMatch(await (await get('/.well-known/search?q=neverecho123456')).text(),/neverecho123456/)
   const card=await read('/.well-known/mcp/server-card.json')
   assert.equal(card.transport.endpoint,base+'/mcp')
   const resource=await read('/.well-known/oauth-protected-resource/mcp')
@@ -61,7 +74,9 @@ export async function checkReadiness(base){
     assert.match(html.headers.get('content-type'),/^text\/html/)
     assert.match(html.headers.get('link'),/rel="api-catalog"/)
     assert.match(html.headers.get('vary'),/accept/i)
-    assert.ok((await html.text()).includes('<main'))
+    const markup=await html.text()
+    assert.ok(markup.includes('<main'))
+    assert.ok(markup.includes('name="agent:endpoint"'))
   }
   const head=await get('/',{method:'HEAD',headers:{Accept:'text/markdown'}})
   assert.match(head.headers.get('content-type'),/^text\/markdown/)

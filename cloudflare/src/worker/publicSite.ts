@@ -104,6 +104,12 @@ export async function publicPage(request:Request,url:URL,env:Env,growth?:GrowthP
     .on('meta[name="description"]',{element(element){element.setAttribute('content',description)}})
     .on('link[rel="canonical"]',{element(element){element.setAttribute('href',canonical)}})
     .on('head',{element(element){
+      if(reader){
+        element.append('<meta name="agent:endpoint" content="'+env.APP_ORIGIN+'/.well-known/search?lang='+lang+'&amp;q={query}">'+
+          '<meta name="agent:method" content="GET">'+
+          '<meta name="agent:instructions" content="Search public collector guide summaries with short topic keywords. Do not send private details.">'+
+          '<link rel="ard" href="/.well-known/ard.json" type="application/json">',{html:true})
+      }
       if(extra&&!launchEmail&&path!=='/weekly')for(const language of [...languages,'x-default'] as const){
         const href=localized(path,language==='x-default'?'en':language)
         element.append('<link rel="alternate" hreflang="'+language+'" href="'+canonicalOrigin+href+'">',{html:true})

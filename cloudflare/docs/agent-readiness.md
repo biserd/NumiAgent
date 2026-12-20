@@ -6,6 +6,9 @@ Only the main public article is converted. App, administrator, email-management,
 
 ## Discovery
 
+- /.well-known/ard.json describes the authenticated MCP service and sample questions.
+- GET /.well-known/search?q=roman+coins retrieves up to five editorial guide summaries. Pass lang=es or lang=pt-BR to search translations. Simple word matching awards three points per distinct title match or two per description match. Scores rank text relevance only. This read-only endpoint shares the browser search logic and does not provision a paid Cloudflare AI Search instance. It excludes dynamic editions and private data. Only use public keywords because request URLs can appear in infrastructure logs.
+
 - /robots.txt signals search=yes, ai-input=yes and ai-train=no. This expresses a preference. Actual privacy relies on server authorization. Staging still disallows crawlers.
 - /llms.txt links to guides, the sitemap and developer resources. HTTP Link fields advertise discovery on public pages.
 - /.well-known/api-catalog provides a JSON linkset for REST and MCP. /auth.md describes actual OAuth client registration, S256, human consent and separate REST credentials. No autonomous collector registration is supported.

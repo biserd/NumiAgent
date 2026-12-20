@@ -1,6 +1,6 @@
-type Guide={title:string;url:string;description:string}
+import {searchGuides,type Guide} from '../shared/guideSearch.ts'
 type Context={registerTool(tool:ReturnType<typeof guideTool>):void|Promise<unknown>}
-const tokens=(input:string):string[]=>input.normalize('NFKD').toLowerCase().replace(/\p{M}/gu,'').match(/[\p{L}\p{N}]+/gu)??[]
+
 
 // Purely local lookup. Never inspect the DOM, read session data or transmit a query.
 export function guideTool(guides:Guide[]){
@@ -10,14 +10,7 @@ export function guideTool(guides:Guide[]){
     inputSchema:{type:'object',properties:{topic:{type:'string',minLength:2,maxLength:100}},required:['topic'],additionalProperties:false},
     annotations:{readOnlyHint:true},
     async execute(input:{topic:string}){
-      const topic=input?.topic
-      if(typeof topic!=='string'||topic.trim().length<2||topic.length>100)throw Error('Provide a topic of 2 to 100 characters.')
-      const terms=[...new Set(tokens(topic))]
-      const results=guides.map(guide=>{
-        const title=tokens(guide.title),text=tokens(guide.description)
-        const score=terms.reduce((n,t)=>n+(title.includes(t)?3:text.includes(t)?1:0),0)
-        return {guide,score}
-      }).filter(r=>r.score>0).sort((a,b)=>b.score-a.score).slice(0,5).map(r=>r.guide)
+      const results=searchGuides(guides,input?.topic).map(r=>r.guide)
       return JSON.stringify({results})
     }
   }

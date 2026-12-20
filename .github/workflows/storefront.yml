@@ -1,0 +1,34 @@
+name: NumiAgent storefront
+on:
+  workflow_dispatch:
+    inputs:
+      operation:
+        required: true
+        type: choice
+        default: status
+        options: [status]
+permissions:
+  contents: read
+concurrency:
+  group: numiagent-store-metadata
+  cancel-in-progress: false
+jobs:
+  store:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: app-store
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            .github/scripts
+            storefront
+      - name: Check NumiAgent on App Store Connect
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_PRIVATE_KEY: ${{ secrets.ASC_PRIVATE_KEY }}
+          OPERATION: ${{ inputs.operation }}
+        run: node .github/scripts/storefront.mjs

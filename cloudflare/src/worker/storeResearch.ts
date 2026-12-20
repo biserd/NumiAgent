@@ -1,0 +1,127 @@
+import {one,run,type Env} from './core'
+import {dayKey,monday} from '../shared/learning'
+import {controls} from './learning'
+import {keywordAuth,KeywordFailure,reserve,settle} from './growthSources'
+import {z} from 'zod'
+
+export const apps:Record<string,string>={'6835208218':'NumiAgent','1634551626':'CoinSnap','1329237590':'Coinoscope','1551180145':'LuckyCoin','6448227169':'NoteSnap'}
+const own='6835208218'
+const organic='keywords_for_app'
+const competitors='app_competitors'
+const price=z.array(z.object({cost_type:z.string(),cost:z.number().nonnegative()}))
+const receipt=z.object({cost:z.number().nonnegative(),status_code:z.literal(20000),tasks:z.array(z.object({
+  status_code:z.literal(20000),result:z.array(z.object({total_count:z.number().int().nonnegative(),items:z.array(z.unknown()).max(100).nullable()})).length(1)
+})).length(1)})
+const appId=z.string().regex(/^\d{5,13}$/)
+const natural=z.number().int().nonnegative()
+const term=z.object({keyword_data:z.object({keyword:z.string(),location_code:z.literal(2840),language_code:z.literal('en'),
+  keyword_info:z.object({search_volume:natural.nullable()})}),ranked_serp_element:z.object({serp_item:z.object({app_id:appId,rank_absolute:natural.positive()})})})
+const competitor=z.object({app_id:appId,intersections:natural,avg_position:z.number().nonnegative()})
+const limit=100, ceiling=24000
+function checkPrice(value:unknown){
+  const rows=price.parse(value)
+  if(rows.length!==2||new Set(rows.map(x=>x.cost_type)).size!==2||
+     rows.some(r=>r.cost_type==='per_request'?r.cost>0.012:r.cost_type!=='per_result'||r.cost>0.00012))
+    throw new KeywordFailure('App Store pricing changed. Research paused.')
+}
+export function storeIntent(s:string){
+  if(/bank ?note|paper money|currency collection|dollar bill/i.test(s))return 'Banknotes'
+  if(/coin sets?|checklist|album|coin book/i.test(s))return 'Sets'
+  if(/ancient|roman|world|euro|canad|foreign|old coins/i.test(s))return 'World'
+  if(/collection|collecting|collector|inventory|catalog|numismat/i.test(s))return 'Collection'
+  return 'Scan'
+}
+export function storeSamples(kind:string,app:string,items:unknown[]){
+  if(kind===competitors)return items.map(raw=>competitor.parse(raw)).filter(r=>r.app_id!==app)
+    .map(r=>({id:r.app_id,common:r.intersections,average:Math.round(r.avg_position*10)/10}))
+  return items.map(raw=>term.parse(raw)).flatMap(({keyword_data:d,ranked_serp_element:{serp_item:r}})=>{
+    const q=d.keyword.toLowerCase().replace(/\s+/g,' ').trim()
+    if(r.app_id!==app||!/^[a-z0-9][a-z0-9 .'-]{1,79}$/.test(q))return []
+    // Exclude brands, crypto and unrelated topics from the proposed keyword list.
+    if(!/\b(coins?|banknotes?|bank note|numis|numismatics?|paper money|currency collection|dollar bill|pennies|penny collection|quarters?)\b/.test(q)||
+       /crypto|bitcoin|coin snap|coin ?in app|coin ?base|lucky coin|coin ?star|coin ?tracker|coin ?master|coin ?market|games?|apmex|pcgs|greysheet|notesnap|wallet|ngc|bitcoin|slots?|trading|rewards/.test(q))return []
+    return [{term:q,rank:r.rank_absolute,volume:d.keyword_info.search_volume,intent:storeIntent(q)}]
+  })
+}
+export async function refreshStore(env:Env,time:number,http:typeof fetch=fetch){
+  const policy=await controls(env)
+  if(env.APP_MODE!=='production'||!env.GROWTH_DATAFORSEO_BASIC||!policy||policy.paused||policy.mode<2)return 'Disabled'
+  const week=monday(time)
+  const tasks=[...Object.keys(apps).map(app=>[app,organic]),[own,competitors]]
+  const headers={Authorization:keywordAuth(env.GROWTH_DATAFORSEO_BASIC),'Content-Type':'application/json'}
+  const base='https://api.dataforseo.com/v3/'
+  const opts={headers,redirect:'error' as const}
+  const rates=await http(base+'appendix/user_data',{...opts,signal:AbortSignal.timeout(10000)})
+  if(!rates.ok)throw new KeywordFailure('Check DataForSEO pricing access')
+  const response=await rates.json<{tasks?:{result?:{price?:{dataforseo_labs?:Record<string,{live?:{priority_normal?:unknown}}>}}[]}[]}>()
+  const costs=response.tasks?.[0]?.result?.[0]?.price?.dataforseo_labs
+  for(const kind of [organic,competitors])checkPrice(costs?.[kind]?.live?.priority_normal)
+  let count=0
+  for(const [app,kind] of tasks){
+    if(await one(env,"SELECT 1 FROM aso_snapshots WHERE week=? AND market='us' AND app=? AND kind=?",week,app,kind))continue
+    const id=['aso',week,'us',kind,app].join(':')
+    const current=await controls(env)
+    if(!current||current.paused||current.mode<2)break
+    if(!await reserve(env,'dataforseo',id,ceiling,'USD micros',time))continue
+    let charged=false
+    try{
+      const r=await http(base+'dataforseo_labs/apple/'+kind+'/live',{...opts,method:'POST',signal:AbortSignal.timeout(20000),
+        body:JSON.stringify([{app_id:app,limit,location_code:2840,language_code:'en'}])})
+      if(!r.ok)throw Error()
+      const result=receipt.parse(await r.json())
+      const units=Math.ceil(result.cost*1e6)
+      await settle(env,id,units)
+      charged=true
+      if(units>ceiling)throw new KeywordFailure('Unexpected ASO cost. Research paused.')
+      const first=result.tasks[0].result[0]
+      const rows=storeSamples(kind,app,first.items??[])
+      await run(env,"INSERT OR IGNORE INTO aso_snapshots VALUES(?,'us',?,?,?,?,?)",week,app,kind,dayKey(time),first.total_count,JSON.stringify(rows))
+      count++
+    }catch(e){
+      if(!charged)await settle(env,id,null,'failed')
+      throw new KeywordFailure(e instanceof KeywordFailure?e.message:'Check App Store research receipt. No automatic repeat charge.')
+    }
+  }
+  await run(env,"DELETE FROM aso_snapshots WHERE week<date(?,'-365 days')",week)
+  return count+' App Store snapshots saved. Cached or budget-limited requests skipped.'
+}
+
+// Measure actual observed rank changes only. A missing rank means unobserved
+// in this bounded sample. Do not convert it to position 101.
+export const storeQueries={
+  storeTerms:`WITH recent AS (SELECT max(week) w FROM aso_snapshots WHERE market='us' AND kind='keywords_for_app'),
+    rows AS (SELECT week,app, j.value->>'term' term, j.value->>'intent' intent, j.value->>'volume' volume,j.value->>'rank' rank
+      FROM aso_snapshots,json_each(items) j,recent WHERE market='us' AND kind='keywords_for_app' AND week>=date(w,'-7 days')),
+    current AS (SELECT week,term,intent,max(volume) demand,min(CASE WHEN app='6835208218' THEN rank END) ours,
+      min(CASE WHEN app!='6835208218' THEN rank END) peer FROM rows,recent WHERE week=w GROUP BY week,term,intent)
+    SELECT c.intent page,c.term keyword,c.demand volume,c.ours rank,p.rank-c.ours gain,c.peer competitor,
+      CASE WHEN c.ours IS NULL THEN 'Investigate' WHEN c.ours>10 THEN 'Improve' ELSE 'Protect' END action
+    FROM current c LEFT JOIN rows p ON p.term=c.term AND p.app='6835208218' AND p.week=date(c.week,'-7 days')
+    ORDER BY c.ours IS NULL, c.demand DESC,c.term LIMIT 80`,
+  storePeers:`SELECT sampled,CASE app WHEN '6835208218' THEN 'NumiAgent' WHEN '1634551626' THEN 'CoinSnap'
+      WHEN '1329237590' THEN 'Coinoscope' WHEN '1551180145' THEN 'LuckyCoin' WHEN '6448227169' THEN 'NoteSnap' ELSE app END appName,
+      total ranked,json_array_length(items) relevant FROM aso_snapshots WHERE market='us' AND kind='keywords_for_app'
+      ORDER BY week DESC,total DESC LIMIT 20`,
+  storeOverlap:`SELECT j.value->>'id' appleID,j.value->>'common' sharedTerms,j.value->>'average' meanRank
+    FROM aso_snapshots,json_each(items) j WHERE kind='app_competitors' AND market='us' AND app='6835208218'
+    AND week=(SELECT max(week) FROM aso_snapshots WHERE kind='app_competitors' AND app='6835208218')
+    ORDER BY sharedTerms DESC,meanRank ASC LIMIT 15`
+}
+export function destination(path:string){
+  if(/banknote|paper-money/.test(path))return 'Banknotes'
+  if(/checklist|coin-sets/.test(path))return 'Sets'
+  if(/ancient|world-coin|roman/.test(path))return 'World'
+  if(/collection|inventory|spreadsheet|catalog/.test(path))return 'Collection'
+  return 'Scan'
+}
+export async function storeLink(env:Env,path:string,channel:string){
+  const page=await one<{page_id:string}>(env,'SELECT page_id FROM aso_destinations WHERE enabled=1 AND intent=?',destination(path))
+  const link=new URL('https://apps.apple.com/app/id6835208218')
+  if(page&&/^[a-f\d]{8}(-[a-f\d]{4}){3}-[a-f\d]{12}$/i.test(page.page_id))link.searchParams.set('ppid',page.page_id)
+  if(env.GROWTH_APPLE_PROVIDER&&/^\d+$/.test(env.GROWTH_APPLE_PROVIDER)){
+    link.searchParams.set('pt',env.GROWTH_APPLE_PROVIDER)
+    link.searchParams.set('ct',channel)
+    link.searchParams.set('mt','8')
+  }
+  return link.search?link.href:undefined
+}

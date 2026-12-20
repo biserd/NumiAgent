@@ -1,3 +1,4 @@
+import {storeQueries} from './storeResearch'
 import {servePicture} from './research'
 import {decideSEO} from './seoEditions'
 import {decideSlot} from './publishing'
@@ -61,6 +62,7 @@ engineApi.get('/plate/:file',c=>servePicture(c.env,c.req.param('file'),true))
 engineApi.get('/center',async c=>{
   const env=c.env
   const queries={
+    ...storeQueries,
     seo:"SELECT * FROM (SELECT id,kind,path,topic,state,created,published FROM seo_editions WHERE state IN ('draft','published') UNION ALL SELECT id,kind,path,topic,state,created,NULL FROM seo_briefs WHERE state='research') ORDER BY state='draft' DESC,created DESC LIMIT 150",
     related:"SELECT query,volume,intent,path,reason,refreshed FROM seo_terms ORDER BY refreshed DESC,volume DESC LIMIT 200",
     calendar:"SELECT id,slot.week,kind,due,subject,path,state,fingerprint,reason,released FROM growth_calendar slot WHERE week>=date('now','-21 days') OR state='published' ORDER BY due DESC LIMIT 120",

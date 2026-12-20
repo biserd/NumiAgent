@@ -2,6 +2,7 @@ import {servePicture} from './research'
 import {currentRevision} from './seoEditions'
 import {published} from './publishing'
 import {sitePages} from '../web/sitePages'
+import { storeLink } from './storeResearch'
 import { all,one,digest,type Env } from './core'
 import { guidePath,guideSchema } from '../shared/guides'
 import type { GrowthPage } from '../shared/growth'
@@ -155,10 +156,8 @@ export async function growthRoute(request:Request,url:URL,env:Env,ctx:ExecutionC
         }
       }
       data.weekly=enabled(env)
-      if(env.GROWTH_APPLE_PROVIDER&&/^\d+$/.test(env.GROWTH_APPLE_PROVIDER)){
-        const channel=path.startsWith('/tools')?'tools':data.guide?'guide':data.language==='es'?'es':'scanner'
-        data.campaign='https://apps.apple.com/app/id6835208218?pt='+env.GROWTH_APPLE_PROVIDER+'&ct='+channel+'&mt=8'
-      }
+      const channel=path.startsWith('/tools')?'tools':data.guide?'guide':data.language==='es'?'es':'scanner'
+      data.campaign=await storeLink(env,path,channel)
       response=await render(data)
     }
     if(!response) return

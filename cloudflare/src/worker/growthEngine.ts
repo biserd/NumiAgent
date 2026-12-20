@@ -1,3 +1,4 @@
+import {refreshStore} from './storeResearch'
 import {all,run,one,type Env} from './core'
 import {dayKey,daySeconds,monday} from '../shared/learning'
 import {controls,discover,plan,evaluate,report,audit} from './learning'
@@ -11,7 +12,7 @@ import {revisit} from './revisits'
 import {sendDue} from './weekly'
 import {checkHealth,editorial,distribute} from './growthEditorial'
 
-const levels:Record<string,number>={'expand-keywords':2,'seo-drafts':2,'seo-coverage':2,calendar:2,release:3,discover:1,editorial:2,issue:2,test:3,evaluate:3,deliver:3,distribute:3,links:3}
+const levels:Record<string,number>={aso:2,'expand-keywords':2,'seo-drafts':2,'seo-coverage':2,calendar:2,release:3,discover:1,editorial:2,issue:2,test:3,evaluate:3,deliver:3,distribute:3,links:3}
 export function schedule(time:number,env:Env,mode:number,forceResearch=false){
   const day=dayKey(time),week=monday(time),weekday=new Date(time*1000).getUTCDay()
   const sources=connections(env)
@@ -26,7 +27,7 @@ export function schedule(time:number,env:Env,mode:number,forceResearch=false){
     if(sources.firecrawl&&Number(env.RESEARCH_WEEKLY_CREDITS)>0)tasks.unshift(['firecrawl',week])
   }
   if(sources.dataforseo&&env.APP_MODE==='production'&&(weekday!==1||forceResearch||new Date(time*1000).getUTCHours()>=7))
-    tasks.splice(tasks.findIndex(([k])=>k==='health'),0,['expand-keywords',week],['dataforseo',week])
+    tasks.splice(tasks.findIndex(([k])=>k==='health'),0,['expand-keywords',week],['dataforseo',week],['aso',week])
   if(weekday===2||weekday===6)tasks.push(['editorial',day])
   if(weekday===3)tasks.push(['links',day])
   if(weekday===5||weekday===6)tasks.push(['review',week])
@@ -53,6 +54,7 @@ async function measuredResearch(env:Env,time:number){
 }
 async function perform(env:Env,kind:string,time:number,exploration:number){
   switch(kind){
+    case 'aso':return refreshStore(env,time)
     case 'google':case 'apple':case 'bing':case 'dataforseo':return collect(env,kind,time)
     case 'expand-keywords':{
       const summary=await expandKeywords(env,time)
@@ -134,7 +136,7 @@ export async function tick(env:Env,time:number,force=false,bootstrap=false){
       await run(env,"UPDATE engine_jobs SET detail=?,finished=?,state='done' WHERE id=? AND attempts=?",detail,time,j.id,j.attempts+1)
     }catch(e){
       // A paid call with an uncertain outcome requires reconciliation. Never charge it twice.
-      const retry=j.attempts<2&&!['apple','bing','google','dataforseo','remaining-volumes','expand-keywords','firecrawl','deliver','distribute'].includes(j.kind)
+      const retry=j.attempts<2&&!['aso','apple','bing','google','dataforseo','remaining-volumes','expand-keywords','firecrawl','deliver','distribute'].includes(j.kind)
       await env.DB.batch([env.DB.prepare('UPDATE engine_jobs SET state=?,due=?,detail=? WHERE id=? AND attempts=?')
         .bind(retry?'pending':'dead',time+3600*2**j.attempts,e instanceof KeywordFailure?e.message:'Failed. Check bindings, budgets and source schema.',j.id,j.attempts+1),
         audit(env,'job failure',j.id,{retry})])

@@ -1,14 +1,17 @@
 name: NumiAgent storefront
 on:
+  schedule:
+    - cron: '38 9 * * *'
   workflow_dispatch:
     inputs:
       operation:
         required: true
         type: choice
         default: status
-        options: [status, prepare]
+        options: [status, prepare, sync]
 permissions:
   contents: read
+  id-token: write
 concurrency:
   group: numiagent-store-metadata
   cancel-in-progress: false
@@ -30,5 +33,8 @@ jobs:
           ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
           ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
           ASC_PRIVATE_KEY: ${{ secrets.ASC_PRIVATE_KEY }}
-          OPERATION: ${{ inputs.operation }}
+          OPERATION: ${{ inputs.operation || 'sync' }}
+          REPORT_KEY_ID: ${{ secrets.ASC_REPORT_KEY_ID }}
+          REPORT_ISSUER_ID: ${{ secrets.ASC_REPORT_ISSUER_ID }}
+          REPORT_PRIVATE_KEY: ${{ secrets.ASC_REPORT_PRIVATE_KEY }}
         run: node .github/scripts/storefront.mjs

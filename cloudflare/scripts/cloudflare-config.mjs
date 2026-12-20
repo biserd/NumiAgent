@@ -18,7 +18,7 @@ const siteKey = need('NUMIS_TURNSTILE_SITE_KEY',/^[a-z0-9_-]{12,}$/i)
 const namespace = 'numisgraph-'+environment
 const config = JSON.parse(await readFile('wrangler.jsonc','utf8'))
 config.name = namespace
-config.vars = {...config.vars,APP_MODE:environment,APP_ORIGIN:origin.origin,EMAIL_FROM:from,TURNSTILE_SITE_KEY:siteKey,
+config.vars = {...config.vars,APP_MODE:environment,GROWTH_AUTOPUBLISH:'web-v2',APP_ORIGIN:origin.origin,EMAIL_FROM:from,TURNSTILE_SITE_KEY:siteKey,
   ...(environment==='production'?{GROWTH_LIMITS:process.env.NUMIS_GROWTH_LIMITS||JSON.stringify({dataforseo:[2000000,2000000,10000000],mail:[20,100,400]})}:{}),
   RESEARCH_WEEKLY_CREDITS:process.env.NUMIS_RESEARCH_WEEKLY_CREDITS || (environment==='production'?'24':'0'),
   PUBLIC_SCAN_GLOBAL:process.env.NUMIS_PUBLIC_SCAN_GLOBAL || '60',

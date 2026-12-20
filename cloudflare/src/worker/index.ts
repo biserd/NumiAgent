@@ -1,3 +1,5 @@
+import {receiveStore} from './storeSync'
+import {publishWeb} from './autoPublish'
 import {researchCycle} from './researchWriter'
 import { HTTPException } from 'hono/http-exception'
 import { z } from 'zod'
@@ -33,6 +35,7 @@ api.route('/auth',auth)
 api.post('/contact',submitContact)
 api.route('/launch-waitlist',waitlist)
 api.post('/internal/photo-release',verifyPhotoRelease)
+api.post('/internal/store-results',receiveStore)
 api.route('/guest-scans',guestScans)
 api.route('/growth',growthApi)
 api.route('/engine',engineApi)
@@ -132,6 +135,7 @@ export default {
     if(event.cron==='17 * * * *') ctx.waitUntil(maintenance(env))
     const time=Math.floor(event.scheduledTime/1000)
     if(event.cron==='*/15 * * * *'){
+      ctx.waitUntil(publishWeb(env,time))
       ctx.waitUntil(researchCycle(env,time))
       const scheduled=await env.DB.prepare("SELECT 1 FROM engine_jobs LIMIT 1").first()
       if(!scheduled)ctx.waitUntil(tick(env,time,false,true))

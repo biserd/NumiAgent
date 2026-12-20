@@ -4,6 +4,7 @@ import SeoDesk from './SeoDesk.vue'
 import PublicationCalendar from './PublicationCalendar.vue'
 type Row=Record<string,string|number>
 interface Data {
+  autoWeb:boolean;webReleases:Row[];halted:Row[];storeSync:Row[];storeDestinations:Row[];storeMetrics:Row[];storePlan:Row[];pageTests:Row[];priorities:Row[]
   storeTerms:Row[];storePeers:Row[];storeOverlap:Row[]
   seo:Row[];related:Row[];calendar:Row[];revisit:Row[];messages:Row[]
   mode:string;policy:{mode:number;paused:number;exploration:number}
@@ -54,8 +55,8 @@ async function inspect(row:Row){
 const config=(pause:boolean)=>load({action:'configure',mode:plan.value,paused:pause,exploration:explore.value})
 const sections=computed(()=>{
   const d=data.value!
-  const tables:Record<string,[string,Row[]][]>={Overview:[['Daily totals',d.daily],['Acquisition channels',d.channels],['Email delivery',d.delivery],['Resend receipts',d.messages]],
-    'App Store':[['Keyword opportunities',d.storeTerms],['Weekly coverage by app',d.storePeers],['Competing apps by shared searches',d.storeOverlap]],
+  const tables:Record<string,[string,Row[]][]>={Overview:[['Web publication',d.webReleases],['Research and validation holds',d.halted],['Daily totals',d.daily],['Acquisition channels',d.channels],['Email delivery',d.delivery],['Resend receipts',d.messages]],
+    'App Store':[['Apple sync',d.storeSync],['Custom pages',d.storeDestinations],['Apple results over 30 days',d.storeMetrics],['Next listing proposals',d.storePlan],['Screenshot experiments',d.pageTests],['Prioritized searches',d.priorities],['Keyword sample',d.storeTerms.slice(0,100)],['Weekly coverage by app',d.storePeers],['Competing apps by shared searches',d.storeOverlap]],
     Opportunities:[['Research backlog',d.competition],['Page checks',d.warnings]],Content:[['Reviewed versions',d.history]],
     Learning:[['Decision history',d.log]],Automation:[['Last 30 days of reservations',d.costs],['Recent jobs',d.jobs],['Provider history',d.sources]]}
   return tables[page.value]??[]
@@ -77,7 +78,8 @@ onMounted(()=>load())
       <div v-if="data.policy.paused" class="alert">Automation is paused. Review the settings before resuming.</div>
       <template v-if="page==='Overview'">
         <p>Last 30 days · {{data.inventory[0]?.guides}} guides · {{data.leads[0]?.subscribers}} active subscribers</p>
-        <p v-if="data.seo.some(r=>r.state==='draft')"><button @click="page='SEO desk'">Review new pages and revisions →</button></p>
+        <p v-if="data.autoWeb && data.policy.mode===3 && !data.policy.paused">Verified guides publish automatically. Scheduled articles go live when due and validated. Check holds below.</p>
+        <p v-else-if="data.seo.some(r=>r.state==='draft')"><button @click="page='SEO desk'">Review new pages and revisions →</button></p>
         <div class="focus"><small>This week</small><h2>{{report?.learned[0]??'Waiting for the first report'}}</h2>
           <p>{{report?.next[0]??'The next scheduled cycle will rank topics.'}}</p>
           <button @click="page='Learning'">Review decisions →</button></div>
@@ -96,8 +98,8 @@ onMounted(()=>load())
       </template>
       <section v-if="page==='App Store'">
         <h2>US App Store search</h2>
-        <p>DataForSEO estimates for the top 100 results per app. Volume is estimated monthly demand. Positive gains mean a better rank than last week. A blank rank means the term was outside our sample or data was unavailable.</p>
-        <p>Investigate relevant gaps, improve existing listings below the top ten and protect strong rankings. Verify the intent before using a term. Apple reviews each page.</p>
+        <p>US estimates from DataForSEO. We sample up to 1,000 terms per core app and 100 per additional competitor. The table shows up to 100 terms. Volume is estimated monthly demand. Positive gains mean a better rank than last week. A blank rank means the term was outside our sample or data was unavailable.</p>
+        <p>Higher priority reflects demand, competitor rank, our recent movement and available page results. Proposals are private. Apple reviews listing changes.</p>
       </section>
       <SeoDesk v-if="page==='SEO desk'" :rows="data.seo" :terms="data.related" :busy="busy" :active="data.policy.mode===3&&!data.policy.paused" @decide="load"/>
       <PublicationCalendar v-if="page==='Calendar'" :rows="data.calendar" :busy="busy" :mail="data.sourcesConfigured.mail" :social="data.sourcesConfigured.social" @decide="load"/>

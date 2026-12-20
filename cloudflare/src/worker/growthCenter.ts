@@ -1,3 +1,4 @@
+import {planStore,type Term,type Performance} from './storePlanner'
 import {storeQueries} from './storeResearch'
 import {servePicture} from './research'
 import {decideSEO} from './seoEditions'
@@ -63,6 +64,16 @@ engineApi.get('/center',async c=>{
   const env=c.env
   const queries={
     ...storeQueries,
+    storeSync:"SELECT datetime(received,'unixepoch') lastUTC,version,reports FROM aso_receipts",
+    storeDestinations:`SELECT intent,enabled,(SELECT j.value->>'status' FROM aso_receipts,json_each(details) j
+      WHERE j.value->>'intent'=intent) status FROM aso_destinations`,
+    storeMetrics:`SELECT intent,sum(CASE WHEN metric='impressions' THEN n END) impressions,
+      sum(CASE WHEN metric='views' THEN n END) views,sum(CASE WHEN metric='downloads' THEN n END) downloads
+      FROM aso_results WHERE day>=date('now','-30 days') GROUP BY intent`,
+    webReleases:`SELECT kind,state,count(*) n FROM (SELECT kind,state FROM seo_editions WHERE state!='superseded'
+      UNION ALL SELECT kind,state FROM growth_calendar WHERE kind='article') GROUP BY kind,state`,
+    halted:`SELECT detail,attempts,datetime(lease,'unixepoch') nextUTC FROM engine_jobs
+      WHERE state IN ('deferred','held') AND kind IN ('cloud-research','web-validation') ORDER BY due DESC LIMIT 15`,
     seo:"SELECT * FROM (SELECT id,kind,path,topic,state,created,published FROM seo_editions WHERE state IN ('draft','published') UNION ALL SELECT id,kind,path,topic,state,created,NULL FROM seo_briefs WHERE state='research') ORDER BY state='draft' DESC,created DESC LIMIT 150",
     related:"SELECT query,volume,intent,path,reason,refreshed FROM seo_terms ORDER BY refreshed DESC,volume DESC LIMIT 200",
     calendar:"SELECT id,slot.week,kind,due,subject,path,state,fingerprint,reason,released FROM growth_calendar slot WHERE week>=date('now','-21 days') OR state='published' ORDER BY due DESC LIMIT 120",
@@ -87,8 +98,10 @@ engineApi.get('/center',async c=>{
     competition:"SELECT domain,opportunity,score FROM growth_backlog WHERE status='open' ORDER BY score DESC LIMIT 15"
   }
   const data=await env.DB.batch(Object.values(queries).map(sql=>env.DB.prepare(sql)))
-  return c.json({policy:await controls(env),sourcesConfigured:connections(env),limits:limits(env),mode:env.APP_MODE,welcome,
-    ...Object.fromEntries(Object.keys(queries).map((key,i)=>[key,data[i].results]))})
+  const results=Object.fromEntries(Object.keys(queries).map((key,i)=>[key,data[i].results]))
+  const plan=planStore(results.storeTerms as Term[],results.storeMetrics as Performance[])
+  return c.json({policy:await controls(env),autoWeb:env.GROWTH_AUTOPUBLISH==='web-v2',storePlan:plan.metadata,pageTests:plan.pages,priorities:plan.targets,sourcesConfigured:connections(env),limits:limits(env),mode:env.APP_MODE,welcome,
+    ...results})
 })
 engineApi.get('/draft/:id',async c=>{
   const draft=await one<{payload:string}>(c.env,'SELECT payload FROM engine_drafts WHERE id=?',c.req.param('id'))

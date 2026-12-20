@@ -1,4 +1,4 @@
-import {one,run,type Env} from './core'
+import {all,one,run,type Env} from './core'
 import {dayKey,monday} from '../shared/learning'
 import {controls} from './learning'
 import {keywordAuth,KeywordFailure,reserve,settle} from './growthSources'
@@ -10,14 +10,17 @@ const organic='keywords_for_app'
 const competitors='app_competitors'
 const price=z.array(z.object({cost_type:z.string(),cost:z.number().nonnegative()}))
 const receipt=z.object({cost:z.number().nonnegative(),status_code:z.literal(20000),tasks:z.array(z.object({
-  status_code:z.literal(20000),result:z.array(z.object({total_count:z.number().int().nonnegative(),items:z.array(z.unknown()).max(100).nullable()})).length(1)
+  status_code:z.literal(20000),result:z.array(z.object({total_count:z.number().int().nonnegative(),items:z.array(z.unknown()).max(1000).nullable()})).length(1)
 })).length(1)})
 const appId=z.string().regex(/^\d{5,13}$/)
 const natural=z.number().int().nonnegative()
 const term=z.object({keyword_data:z.object({keyword:z.string(),location_code:z.literal(2840),language_code:z.literal('en'),
   keyword_info:z.object({search_volume:natural.nullable()})}),ranked_serp_element:z.object({serp_item:z.object({app_id:appId,rank_absolute:natural.positive()})})})
 const competitor=z.object({app_id:appId,intersections:natural,avg_position:z.number().nonnegative()})
-const limit=100, ceiling=24000
+export function requestSize(app:string,kind:string,total=0){
+  const limit=kind===organic&&Object.hasOwn(apps,app)?Math.max(100,Math.min(1000,Math.ceil(total/100)*100)):100
+  return {limit,ceiling:12000+limit*120}
+}
 function checkPrice(value:unknown){
   const parsed=price.safeParse(value)
   if(!parsed.success)throw new KeywordFailure('Missing Apple Labs tariff. No search purchased.')
@@ -49,7 +52,15 @@ export async function refreshStore(env:Env,time:number,http:typeof fetch=fetch){
   const policy=await controls(env)
   if(env.APP_MODE!=='production'||!env.GROWTH_DATAFORSEO_BASIC||!policy||policy.paused||policy.mode<2)return 'Disabled'
   const week=monday(time)
-  const tasks=[...Object.keys(apps).map(app=>[app,organic]),[own,competitors]]
+  // Freeze the peer cohort against the prior completed week. Never extend
+  // the current week's paid work list in response to its own results.
+  const prev=dayKey(time-(new Date(time*1000).getUTCDay()+6)%7*86400-7*86400)
+  const peers=await all<{id:string}>(env,`SELECT DISTINCT value->>'id' id FROM aso_snapshots,json_each(items)
+    WHERE market='us' AND kind='app_competitors' AND app=? AND week=?
+    ORDER BY value->>'common' DESC,id LIMIT 16`,own,prev)
+  const extra=peers.map(p=>p.id).filter(id=>appId.safeParse(id).success&&!Object.hasOwn(apps,id)).slice(0,11)
+  const tasks=[[own,organic],[own,competitors],...[...Object.keys(apps).filter(a=>a!==own),...extra].map(app=>[app,organic])]
+  const prior=await all<{app:string;total:number}>(env,"SELECT app,total FROM aso_snapshots WHERE week=? AND market='us' AND kind='keywords_for_app'",prev)
   const pending:string[][]=[]
   for(const [app,kind] of tasks){
     if(!await one(env,"SELECT 1 FROM aso_snapshots WHERE week=? AND market='us' AND app=? AND kind=?",week,app,kind))pending.push([app,kind])
@@ -72,6 +83,7 @@ export async function refreshStore(env:Env,time:number,http:typeof fetch=fetch){
     const id=['aso',week,'us',kind,app].join(':')
     const current=await controls(env)
     if(!current||current.paused||current.mode<2)break
+    const {limit,ceiling}=requestSize(app,kind,prior.find(r=>r.app===app)?.total)
     if(!await reserve(env,'dataforseo',id,ceiling,'USD micros',time))continue
     let charged=false
     try{
@@ -84,6 +96,7 @@ export async function refreshStore(env:Env,time:number,http:typeof fetch=fetch){
       charged=true
       if(units>ceiling)throw new KeywordFailure('Unexpected ASO cost. Research paused.')
       const first=result.tasks[0].result[0]
+      if((first.items?.length??0)>limit)throw new KeywordFailure('Unexpected ASO volume')
       const rows=storeSamples(kind,app,first.items??[])
       await run(env,"INSERT OR IGNORE INTO aso_snapshots VALUES(?,'us',?,?,?,?,?)",week,app,kind,dayKey(time),first.total_count,JSON.stringify(rows))
       count++
@@ -106,11 +119,11 @@ export const storeQueries={
     SELECT c.intent page,c.term keyword,c.demand volume,c.ours rank,p.rank-c.ours gain,c.peer competitor,
       CASE WHEN c.ours IS NULL THEN 'Investigate' WHEN c.ours>10 THEN 'Improve' ELSE 'Protect' END action
     FROM current c LEFT JOIN rows p ON p.term=c.term AND p.app='6835208218' AND p.week=date(c.week,'-7 days')
-    ORDER BY c.ours IS NULL, c.demand DESC,c.term LIMIT 80`,
+    ORDER BY c.ours IS NULL, c.demand DESC,c.term LIMIT 1000`,
   storePeers:`SELECT sampled,CASE app WHEN '6835208218' THEN 'NumiAgent' WHEN '1634551626' THEN 'CoinSnap'
       WHEN '1329237590' THEN 'Coinoscope' WHEN '1551180145' THEN 'LuckyCoin' WHEN '6448227169' THEN 'NoteSnap' ELSE app END appName,
       total ranked,json_array_length(items) relevant FROM aso_snapshots WHERE market='us' AND kind='keywords_for_app'
-      ORDER BY week DESC,total DESC LIMIT 20`,
+      ORDER BY week DESC,total DESC LIMIT 48`,
   storeOverlap:`SELECT j.value->>'id' appleID,j.value->>'common' sharedTerms,j.value->>'average' meanRank
     FROM aso_snapshots,json_each(items) j WHERE kind='app_competitors' AND market='us' AND app='6835208218'
     AND week=(SELECT max(week) FROM aso_snapshots WHERE kind='app_competitors' AND app='6835208218')

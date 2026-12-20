@@ -168,7 +168,7 @@ async function matchesSource(env:Env,s:Edition,data:Draft,c:NonNullable<ReturnTy
     g.issuer===c.guide.issuer&&!g.image&&JSON.stringify({...data,guide:original.guide})===base.payload
 }
 
-export async function decideSEO(env:Env,id:string,action:'publish'|'reject'|'withdraw',time:number){
+export async function decideSEO(env:Env,id:string,action:'publish'|'reject'|'withdraw',time:number,actor:'admin'|'engine'='admin'){
   const s=await one<Edition>(env,'SELECT * FROM seo_editions WHERE id=?',id)
   if(!s||await identify(s)!==id)return fail(409,'Refresh and review the current version.')
   const data=JSON.parse(s.payload) as Draft
@@ -198,7 +198,7 @@ export async function decideSEO(env:Env,id:string,action:'publish'|'reject'|'wit
     statements.push(env.DB.prepare('UPDATE seo_editions SET state=?,reviewed=? WHERE id=? AND state=?')
       .bind(action==='withdraw'?'withdrawn':'rejected',time,id,target))
   }
-  statements.push(audit(env,action==='publish'?'publish':'seo '+action,s.path,{id,kind:s.kind},'admin'))
+  statements.push(audit(env,action==='publish'?'publish':'seo '+action,s.path,{id,kind:s.kind},actor))
   const results=await env.DB.batch(statements)
   if(!results[results.length-2].meta.changes)return fail(409,'This edition has already changed.')
   return {ok:true}

@@ -12,7 +12,7 @@ registerHooks({resolve(specifier,context,next){
 }})
 function memory(){
   const db=new DatabaseSync(':memory:')
-  for(const name of ['0017_growth','0018_growth_engine','0019_publishing','0020_seo','0021_research','0022_storefront'])db.exec(readFileSync('migrations/'+name+'.sql','utf8'))
+  for(const name of ['0017_growth','0018_growth_engine','0019_publishing','0020_seo','0021_research','0022_storefront','0023_aso_results'])db.exec(readFileSync('migrations/'+name+'.sql','utf8'))
   const prepare=(sql,params=[])=>{
     const s=db.prepare(sql)
     return {bind:(...args)=>prepare(sql,args),run:()=>({meta:s.run(...params)}),first:()=>s.get(...params)??null,all:()=>({results:s.all(...params)})}
@@ -389,6 +389,95 @@ test('A new date needs an issue-specific page. The site cannot charge twice for 
   assert.equal(db.prepare("SELECT actual FROM engine_spend WHERE provider='dataforseo'").get().actual,2000)
   env.GROWTH_DATAFORSEO_BASIC=undefined
   await assert.rejects(collectEvidence(env,t,[],baseTime,http),/issue/)
+})
+test('Web v2 recovers expired stories once, validates new guides and respects stops and withdrawals',async()=>{
+  const {env,db}=seeded()
+  const {publishWeb}=await import('../src/worker/autoPublish.ts')
+  const {planCalendar,releaseCalendar,published,decideSlot}=await import('../src/worker/publishing.ts')
+  const {draftSEO}=await import('../src/worker/seoEditions.ts')
+  const {candidate}=await import('../src/worker/coinResearch.ts')
+  const q='1964 quarter price'
+  db.prepare('INSERT INTO seo_terms VALUES(?,?,?,?,?,?,?,?)').run(q,100,'[]','2026-12-12','2026-12-12','gap',candidate(q).path,'Unmatched')
+  db.exec('UPDATE engine_control SET mode=3,paused=0')
+  await planCalendar(env,baseTime)
+  await draftSEO(env,baseTime)
+  await complete(db,env,baseTime)
+  const late=baseTime+9*day
+  await releaseCalendar(env,late)
+  assert.equal(await publishWeb(env,late),0)
+  env.GROWTH_AUTOPUBLISH='web-v2'
+  db.exec('UPDATE engine_control SET paused=1')
+  assert.equal(await publishWeb(env,late),0)
+  db.exec('UPDATE engine_control SET paused=0')
+  assert.equal(await publishWeb(env,late),4)
+  assert.equal(await publishWeb(env,late),0)
+  assert.equal(db.prepare('SELECT count(*) n FROM seo_guides').get().n,31)
+  assert.equal(db.prepare("SELECT count(*) n FROM growth_calendar WHERE kind!='article' AND approved IS NOT NULL").get().n,0)
+  const a=db.prepare("SELECT * FROM growth_calendar WHERE state='published'").get()
+  await decideSlot(env,a.id,a.fingerprint,false,late)
+  assert.equal(await publishWeb(env,late),0)
+  assert.equal((await published(env)).length,2)
+})
+test('Web v2 blocks stale evidence, schedules a different topic for exhausted research and never releases placeholders',async()=>{
+  const {env,db}=seeded()
+  const {publishWeb}=await import('../src/worker/autoPublish.ts')
+  const {planCalendar,published}=await import('../src/worker/publishing.ts')
+  db.exec('UPDATE engine_control SET mode=3,paused=0')
+  env.GROWTH_AUTOPUBLISH='web-v2'
+  await planCalendar(env,baseTime)
+  const slot=db.prepare("SELECT * FROM growth_calendar WHERE kind='article' ORDER BY due LIMIT 1").get()
+  db.prepare("INSERT INTO engine_jobs(id,kind,state,attempts,due) VALUES(?,'cloud-research','held',6,?)").run('writer:'+slot.fingerprint,baseTime)
+  await publishWeb(env,baseTime)
+  await publishWeb(env,baseTime)
+  const reserve=db.prepare("SELECT * FROM growth_calendar WHERE id LIKE '%-reserve'").all()
+  assert.equal(reserve.length,1)
+  assert.notEqual(reserve[0].path,slot.path)
+  await complete(db,env,baseTime)
+  assert.equal(await publishWeb(env,baseTime+32*day),0)
+  assert.equal((await published(env)).length,0)
+})
+test('Store plans prioritize opportunities without inventing ranks, claims or brand keywords',async()=>{
+  const {planStore}=await import('../src/worker/storePlanner.ts')
+  const {requestSize}=await import('../src/worker/storeResearch.ts')
+  assert.deepEqual(requestSize('1329237590','keywords_for_app',555),{limit:600,ceiling:84000})
+  assert.equal(requestSize('1329237590','keywords_for_app',2400).limit,1000)
+  assert.equal(requestSize('123456789','keywords_for_app',555).limit,100)
+  const term={page:'Collection',volume:472,rank:null,gain:null,competitor:2}
+  const terms=['coin collection','coin grading','coinsnap coin identifier','coin values','coin shop'].map(keyword=>({...term,keyword}))
+  const a=planStore(terms,[])
+  assert.deepEqual(a.targets.map(r=>r.keyword),['coin collection'])
+  assert.equal(a.metadata.length,4)
+  assert.equal(a.pages.length,5)
+  for(const row of a.metadata){
+    assert.ok(Buffer.byteLength(row.keywords)<=100&&row.name.length<=30&&row.subtitle.length<=30)
+    assert.doesNotMatch(row.keywords,/coinsnap|grading|values/)
+  }
+  assert.ok(planStore(terms,[{intent:'Collection',views:200,downloads:30}]).targets[0].priority>a.targets[0].priority)
+})
+test('Authenticated store sync routes only approved public pages and rejects stale snapshots',async()=>{
+  const {trustedWorkflow,syncStore}=await import('../src/worker/storeSync.ts')
+  const {env,db}=memory()
+  const identity={repository_id:'1121219233',repository:'biserd/NumiAgent',ref:'refs/heads/main',environment:'app-store',
+    workflow_ref:'biserd/NumiAgent/.github/workflows/storefront.yml@refs/heads/main',event_name:'schedule'}
+  assert.ok(trustedWorkflow(identity))
+  for(const key of Object.keys(identity))assert.equal(trustedWorkflow({...identity,[key]:'other'}),false)
+  const ppid=crypto.randomUUID(),page={intent:'Scan',ppid,status:'APPROVED',verified:true,visible:true}
+  db.prepare("INSERT INTO aso_destinations VALUES('Scan',?,0)").run(ppid)
+  const check=()=>db.prepare('SELECT enabled FROM aso_destinations').get().enabled
+  const send=(p,at)=>syncStore(env,{version:'1.0',reports:'pending',pages:[p],results:[]},at)
+  await send(page,1);assert.equal(check(),1)
+  await send({...page,status:'WAITING_FOR_REVIEW'},2);assert.equal(check(),0)
+  await send(page,1);assert.equal(check(),0)
+  await send({...page,verified:false},3);assert.equal(check(),0)
+  await send({...page,ppid:crypto.randomUUID()},4);assert.equal(check(),0)
+  await send({...page,visible:false},5);assert.equal(check(),0)
+})
+test('Apple aggregates contain only first downloads from this app, no customer dimensions',async()=>{
+  const {fold,appleMetrics}=await import('../../.github/scripts/store-metrics.mjs')
+  const totals=new Map()
+  fold('Date\tApp Apple Identifier\tDownload Type\tCounts\tPage Title\n2026-12-12\t6835208218\tFirst-time download\t3\tCoin identification\n2026-12-12\t6835208218\tRedownload\t10\n2026-12-12\t12345\tFirst-time download\t501','downloads',[['Scan','Coin identification']],totals)
+  assert.deepEqual([...totals.values()],[3,3])
+  assert.equal((await appleMetrics(async()=>{throw Error('GET 403')},[])).reports,'permission required')
 })
 function seeded(){
   const {db,env}=memory()

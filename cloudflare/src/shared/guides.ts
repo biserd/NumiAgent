@@ -7,7 +7,7 @@ export const researchSource = z.url({protocol:/^https$/}).refine(value=>{
      'www.uscurrency.gov','www.britishmuseum.org','numismatics.org','www.bankofengland.co.uk','www.bankofcanada.ca','coinweek.com','www.money.org'].includes(u.hostname)
      ||u.hostname==='uscode.house.gov'&&u.pathname==='/us/usc/t31/s5112/'
      ||u.hostname==='www.govinfo.gov'&&/^\/content\/pkg\/PLAW-\d+publ\d+\/html\/PLAW-\d+publ\d+\.htm$/.test(u.pathname)
-     ||u.hostname==='www.ngccoin.com'&&/^\/(?:price-guide|coin-explorer)\//.test(u.pathname)
+     ||u.hostname==='www.ngccoin.com'&&/^\/(?:price-guide|coin-explorer|coin-grading-guide|news\/article\/\d+)\//.test(u.pathname)
      ||u.hostname==='www.coinstudy.com'&&/^\/\d{4}-penny-value\.html$/.test(u.pathname))
 },'Use a reviewed, specific reference URL')
 const prose = (min:number,max=550)=>z.string().trim().min(min).max(max).refine(t=>

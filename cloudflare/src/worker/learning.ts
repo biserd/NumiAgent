@@ -129,7 +129,18 @@ export async function report(env:Env,week:string,time:number) {
   const discovery=await one<{n:number;gaps:number}>(env,"SELECT count(*) n,sum(intent='gap') gaps FROM seo_terms WHERE discovered>=?",prior)
   if(discovery?.n)learned.push(discovery.n+' new search phrases this week · '+(discovery.gaps??0)+' dated queries without a matching page at discovery.')
   const queue=await one<{n:number}>(env,"SELECT count(*) n FROM seo_editions WHERE state='draft'")
-  if(queue?.n)next.unshift('Review '+queue.n+' proposed pages or revisions in the SEO desk.')
+  if(queue?.n)next.unshift(env.GROWTH_AUTOPUBLISH==='web-v2'?queue.n+' editions awaiting automatic validation.':'Review '+queue.n+' proposed pages or revisions in the SEO desk.')
+  const coverage=await all<{week:string;total:number}>(env,"SELECT week,total FROM aso_snapshots WHERE app='6835208218' AND market='us' AND kind='keywords_for_app' ORDER BY week DESC LIMIT 2")
+  const [current,previous]=coverage
+  if(current)learned.push('US App Store coverage for '+current.week+' · '+current.total+' ranking terms'+(previous?' compared with '+previous.total+' on '+previous.week:' (first observation)')+'.')
+  const release=await one<{guides:number;articles:number;holds:number}>(env,`SELECT
+    (SELECT count(*) FROM seo_editions WHERE state='published' AND published>=?) guides,
+    (SELECT count(*) FROM growth_calendar WHERE kind='article' AND state='published' AND released>=?) articles,
+    (SELECT count(*) FROM engine_jobs WHERE kind='cloud-research' AND state='held' AND due>=?) holds`,
+    time-7*daySeconds,time-7*daySeconds,time-7*daySeconds)
+  if(release)learned.push('Web releases in the last seven days · '+release.guides+' guides or updates, '+release.articles+' articles and '+release.holds+' research holds.')
+  const apple=await one<{reports:string}>(env,'SELECT reports FROM aso_receipts')
+  if(apple&&apple.reports!=='connected')next.unshift('Apple analytics · '+apple.reports+'. Avoid conclusions about conversion until reporting is available.')
   const findings=await all<{path:string;milestone:number;detail:string}>(env,`SELECT path,milestone,detail FROM growth_revisits
     WHERE status='review' AND observed>=? ORDER BY observed DESC LIMIT 5`,prior)
   next.unshift(...findings.map(f=>f.path+' · day '+f.milestone+' · '+f.detail))

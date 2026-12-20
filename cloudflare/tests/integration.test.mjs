@@ -4,6 +4,7 @@ import { deflateSync, crc32 } from 'node:zlib'
 import { readFile } from 'node:fs/promises'
 import { test } from 'node:test'
 import { localServer } from './server.mjs'
+import { checkReadiness } from '../scripts/check-agent-readiness.mjs'
 
 const fixture = (serial, addText = false) => {
   const chunk=(tag,value)=>{
@@ -43,6 +44,7 @@ test('Wrangler end to end: bulk ingestion, tenant isolation, sale evidence, Roma
     return verified.headers.get('set-cookie').split(';')[0]
   }
   try {
+    await checkReadiness(base)
     assert.equal((await fetch(base+'/admin/growth')).status,403)
     const collector=await login('ordinary@example.test')
     const editor=await login('editor@example.test')
@@ -84,12 +86,15 @@ test('Wrangler end to end: bulk ingestion, tenant isolation, sale evidence, Roma
     await jsonResponse('/engine/control',editor,approve)
     assert.equal((await fetch(base+image)).status,200)
     assert.ok((await (await fetch(base+study.links[0].path)).text()).includes(newGuide.path))
+    const guideMarkdown=()=>fetch(base+newGuide.path,{headers:{Accept:'text/markdown'}})
+    assert.match(await (await guideMarkdown()).text(),/1983 Washington quarter/)
     const live=await (await fetch(base+newGuide.path)).text()
     assert.ok(live.includes('1983 Washington quarter')&&live.includes('https://numiagent.com'+newGuide.path))
     for(const url of ['/reference','/sitemap.xml'])assert.ok((await (await fetch(base+url)).text()).includes(newGuide.path))
     await jsonResponse('/engine/control',editor,{...approve,decision:'withdraw'})
     assert.equal((await fetch(base+newGuide.path)).status,404)
     assert.equal((await fetch(base+image)).status,404)
+    assert.equal((await guideMarkdown()).status,404)
     const revision=first.seo.find(d=>d.kind==='refresh')
     assert.ok(revision)
     if(revision){

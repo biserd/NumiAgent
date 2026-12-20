@@ -13,13 +13,13 @@ async function get(path) {
 }
 const guides=validateEdition(JSON.parse(await readFile('editorial/guides.json','utf8')))
 const sitemap=await (await get('/sitemap.xml')).text()
-const paths=['/reference','/es','/es/identificar','/scan',...guides.map(guidePath)]
+const paths=['/reference','/es','/pt-br','/pt-br/identificar','/es/identificar','/scan',...guides.map(guidePath)]
 for(const path of paths){
   const canonical='https://numiagent.com'+path
   assert.equal(sitemap.split('<loc>'+canonical+'</loc>').length,2,path)
   const page=await (await get(path)).text()
   assert.ok(page.includes('rel="canonical" href="'+canonical+'"'),path)
-  assert.ok(page.includes('id="public-data"'),path)
+  if(path!=='/es'&&path!=='/pt-br')assert.ok(page.includes('id="public-data"'),path)
   assert.ok(page.includes('id="app" data-rendered="server"'),path)
   const schema=JSON.parse(page.match(/<script type="application\/ld\+json">(.+?)<\/script>/)[1])['@graph']
   const guide=guides.find(g=>guidePath(g)===path)
@@ -32,7 +32,7 @@ for(const path of paths){
       assert.equal(createHash('sha256').update(new Uint8Array(await image.arrayBuffer())).digest('hex'),guide.image.digest)
     }
   }
-  if(path==='/scan'||path==='/es/identificar') assert.ok(!page.includes('numiagent-ga4'))
+  if(path==='/scan'||path.endsWith('/identificar')) assert.ok(!page.includes('numiagent-ga4'))
 }
 console.log(base,paths.length,'canonical pages, sitemap, crawler rules, structured data and R2 hashes passed')
 if(process.argv.includes('--scan')){

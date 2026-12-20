@@ -1,3 +1,6 @@
+import {languages,localized,translator,type Dictionary,type Language} from '../shared/locale'
+import bundled from '../shared/translations.json'
+import {pageDictionary} from './translatePages'
 import { render } from '../../dist-server/render.js'
 import { brand, canonicalOrigin, landingSeo, pageBreadcrumbs, sitePages } from '../web/sitePages'
 import { appStoreUrl, iosLandingPath, launchEmailPath } from '../web/launch'
@@ -6,7 +9,7 @@ import type { GrowthPage } from '../shared/growth'
 
 const googleMeasurementId='G-X6DV07YFCJ'
 
-export async function publicPage(request:Request,url:URL,env:Env,growth?:GrowthPage) {
+export async function publicPage(request:Request,url:URL,env:Env,growth?:GrowthPage,lang:Language='en') {
   const path=url.pathname.replace(/\/+$/,'') || '/'
   const page=Object.hasOwn(sitePages,path) ? sitePages[path] : undefined
   const launchEmail=path===launchEmailPath
@@ -17,12 +20,17 @@ export async function publicPage(request:Request,url:URL,env:Env,growth?:GrowthP
     destination.pathname=path
     return Response.redirect(destination,308)
   }
-  const title=growth?.posts?page!.seoTitle! : growth ? growth.title+(growth.title.includes(brand)?'':' | '+brand) : page ? page.seoTitle ?? (page.title.includes(brand) ? page.title : page.title+' | '+brand) : launchEmail ? 'NumiAgent launch email' : landingSeo.title
-  const description=growth?.description ?? page?.description ?? (launchEmail ? 'Manage your NumiAgent launch notification.' : landingSeo.description)
+  const dynamic=growth&&(growth.guide||growth.comparison||growth.revision||growth.posts||path==='/reference')
+  const extra=dynamic?await pageDictionary(env,path):{}
+  if(!extra&&lang!=='en')return new Response(null,{status:302,headers:{Location:url.href,'Cache-Control':'no-store','X-Robots-Tag':'noindex'}})
+  const base=bundled as unknown as Dictionary
+  const t=translator(lang,base,extra??{})
+  const title=t(growth?.posts?page!.seoTitle! : growth ? growth.title+(growth.title.includes(brand)?'':' | '+brand) : page ? page.seoTitle ?? (page.title.includes(brand) ? page.title : page.title+' | '+brand) : launchEmail ? 'NumiAgent launch email' : landingSeo.title)
+  const description=t(growth?.description ?? page?.description ?? (launchEmail ? 'Manage your NumiAgent launch notification.' : landingSeo.description))
   const scanner=path==='/scan'||path==='/es/identificar'||path.startsWith('/tools/')||path==='/weekly'
   const analytics=!scanner && !launchEmail && env.APP_MODE==='production' && url.origin===canonicalOrigin
   const appStoreAvailable=env.APP_STORE_AVAILABLE==='true'
-  const canonical=canonicalOrigin+path
+  const canonical=canonicalOrigin+localized(path,lang)
   const article=growth?.staticPost&&page?.article?{...page.article,updated:growth.revision!.updated}:page?.article
   const collectionImage=path==='/' || path==='/features' || path==='/about' || path==='/privacy'
   const reading=growth?.revision?.research??growth?.comparison?.research
@@ -59,31 +67,37 @@ export async function publicPage(request:Request,url:URL,env:Env,growth?:GrowthP
       citation:growth.guide.sources.map(s=>s.url),...(photo?{image:[image]}:{})}:{})
   }
   if(growth?.revision)schema[0].dateModified=growth.revision.updated
+  for(const item of schema){
+    if(item.inLanguage)item.inLanguage=lang
+    for(const field of ['name','headline','articleSection'])if(typeof item[field]==='string')item[field]=t(item[field])
+    if(item.author)(item.author as {url:string}).url=canonicalOrigin+localized('/about',lang)
+  }
   const crumbs=growth?.staticPost?pageBreadcrumbs(path,page):growth?.crumbs ?? pageBreadcrumbs(path,page)
   if (crumbs.length) schema.push({
     '@type':'BreadcrumbList',
-    itemListElement:crumbs.map(({href,label},index)=>({'@type':'ListItem',position:index+1,name:label,item:canonicalOrigin+href}))
+    itemListElement:crumbs.map(({href,label},index)=>({'@type':'ListItem',position:index+1,name:t(label),item:canonicalOrigin+localized(href,lang)}))
   })
   const structured=JSON.stringify({'@context':'https://schema.org','@graph':schema}).replace(/</g,'\\u003c')
-  const [shell,markup]=await Promise.all([env.ASSETS.fetch(new URL('/',env.APP_ORIGIN)),render(path,appStoreAvailable,growth)])
+  const [shell,markup]=await Promise.all([env.ASSETS.fetch(new URL('/',env.APP_ORIGIN)),render(path,appStoreAvailable,growth,lang,base,extra??{})])
   if (!shell.ok) throw new Error('Public HTML shell is unavailable')
   const output=new HTMLRewriter()
-    .on('html',{element(el){el.setAttribute('lang',growth?.language??'en')}})
+    .on('html',{element(el){el.setAttribute('lang',lang)}})
     .on('title',{element(element){element.setInnerContent(title)}})
     .on('meta[name="description"]',{element(element){element.setAttribute('content',description)}})
     .on('link[rel="canonical"]',{element(element){element.setAttribute('href',canonical)}})
     .on('head',{element(element){
-      const alternate=path==='/'?'/es':growth?.alternate
-      if(alternate){
-        const es=growth?.language==='es'
-        for(const [lang,href] of [['en',es?alternate:path],['es',es?path:alternate],['x-default',es?alternate:path]])
-          element.append('<link rel="alternate" hreflang="'+lang+'" href="'+canonicalOrigin+href+'">',{html:true})
+      if(extra&&!launchEmail&&path!=='/weekly')for(const language of [...languages,'x-default'] as const){
+        const href=localized(path,language==='x-default'?'en':language)
+        element.append('<link rel="alternate" hreflang="'+language+'" href="'+canonicalOrigin+href+'">',{html:true})
       }
       const metadata:Record<string,string>={
         'og:site_name':brand,'og:type':article||growth?.guide||growth?.comparison?'article':'website','og:title':title,'og:description':description,
         'og:url':canonical,'og:image':image,'og:image:alt':photo ? photo.alt : path==='/' || growth ? 'NumiAgent collection and identification screens on iPhone and iPad' : page?.image?.alt ?? (collectionImage ?
           'Two worn coins and an illustrated banknote in an archival tray' : 'Illustration of a Roman bronze coin')
       }
+      metadata['og:image:alt']=t(metadata['og:image:alt'])
+      metadata['og:locale']=lang==='pt-BR'?'pt_BR':lang==='es'?'es_ES':'en_US'
+      if(extra&&lang!=='en'&&Object.keys(extra).length)element.append('<script id="page-translations" type="application/json">'+JSON.stringify(extra).replace(/</g,'\\u003c')+'</script>',{html:true})
       if(article) {
         metadata['article:published_time']=new Date(article.published).toISOString()
         if(article.updated) metadata['article:modified_time']=new Date(article.updated).toISOString()
@@ -110,6 +124,7 @@ export async function publicPage(request:Request,url:URL,env:Env,growth?:GrowthP
       .replace(/(^|;)\s*connect-src [^;]+/,'$& https://*.google-analytics.com https://*.analytics.google.com https://www.googletagmanager.com')
       .replace(/(^|;)\s*img-src [^;]+/,'$& https://*.google-analytics.com https://www.googletagmanager.com'))
   }
+  headers.set('Content-Language',lang)
   headers.delete('ETag')
   headers.delete('Last-Modified')
   headers.set('Cache-Control',launchEmail?'no-store':'public, max-age=60')

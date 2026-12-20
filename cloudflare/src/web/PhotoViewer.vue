@@ -63,15 +63,15 @@ function close(){resize?.disconnect();pointers.clear();tap=undefined;opened.valu
 onBeforeUnmount(()=>resize?.disconnect())
 </script>
 <template>
-  <button ref="trigger" type="button" class="photo-open" :aria-label="'Zoom '+label" @click="show"><slot/><span aria-hidden="true" class="zoom-mark">⤢</span></button>
-  <Teleport to="body"><dialog v-if="opened" ref="dialog" class="photo-dialog" :aria-label="label" @close="close">
-    <header><strong>{{label}}</strong><button type="button" autofocus @click="dialog?.close()">Done</button></header>
+  <button ref="trigger" type="button" class="photo-open" :aria-label="$t('Zoom')+' '+label" @click="show"><slot/><span aria-hidden="true" class="zoom-mark">⤢</span></button>
+  <Teleport to="body"><dialog v-if="opened" ref="dialog" class="photo-dialog" :aria-label="$t(label)" @close="close">
+    <header><strong>{{$t(label)}}</strong><button type="button" autofocus @click="dialog?.close()">{{ $t("Done") }}</button></header>
     <div ref="viewport" class="photo-surface" @pointerdown="down" @pointermove="move" @pointerup="up" @pointercancel="up">
-      <img ref="photo" :src="src" :alt="label" draggable="false" :style="{transform:'translate('+x+'px,'+y+'px) scale('+scale+')'}" @load="clamp">
+      <img ref="photo" :src="src" :alt="$t(label)" draggable="false" :style="{transform:'translate('+x+'px,'+y+'px) scale('+scale+')'}" @load="clamp">
     </div>
-    <footer><button type="button" aria-label="Zoom out" :disabled="scale<=1" @click="zoom(scale/2)">−</button>
-      <button type="button" @click="fit">Fit</button><output>{{Math.round(scale*100)}}%</output>
-      <button type="button" aria-label="Zoom in" :disabled="scale>=8" @click="zoom(scale*2)">+</button></footer>
+    <footer><button type="button" :aria-label="$t('Zoom out')" :disabled="scale<=1" @click="zoom(scale/2)">−</button>
+      <button type="button" @click="fit">{{ $t("Fit") }}</button><output>{{Math.round(scale*100)}}%</output>
+      <button type="button" :aria-label="$t('Zoom in')" :disabled="scale>=8" @click="zoom(scale*2)">+</button></footer>
   </dialog></Teleport>
 </template>
 <style scoped>

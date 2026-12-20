@@ -5,7 +5,10 @@ import { measure } from './growthEvents'
 import { offerTerms,type Offer } from '../shared/growth'
 
 const {es,available,offer,campaign}=defineProps<{es:boolean;available:boolean;offer?:Offer;campaign?:string}>()
-const t=(en:string,spanish:string)=>es?spanish:en
+import {getCurrentInstance} from 'vue'
+import {localized} from '../shared/locale'
+const {$lang,$t:translate}=getCurrentInstance()!.appContext.config.globalProperties
+const t=(en:string,spanish:string)=>$lang==='es'?spanish:translate(en)
 const photos=ref<string[]>([])
 type Match={title:string;issuer:string;denomination:string;year:string;type:string}
 const matches=ref<Match[]>([])
@@ -108,7 +111,7 @@ async function confirmMatch(match:Match){
   ctx.fillText(t('Tentative ID. Do you agree?','Identificación provisional. ¿Coincides?'),80,412,905)
   ctx.fillStyle='#dabb7d'
   ctx.font='30px sans-serif'
-  ctx.fillText('numiagent.com'+(es?'/es/identificar':'/scan')+'?via=card',80,560)
+  ctx.fillText('numiagent.com'+localized('/scan',$lang)+'?via=card',80,560)
   try{
     const qr=await import('qrcode')
     const code=document.createElement('canvas')
@@ -126,7 +129,7 @@ async function confirmMatch(match:Match){
       <input ref="file" hidden type="file" accept="image/*" multiple @change="pick" :disabled="busy">
       <div v-if="photos.length" class="previews">
         <figure v-for="(uri,i) in photos" :key="i">
-          <img :src="uri" :alt="t('Selected photo ','Foto elegida ')+(i+1)">
+          <img :src="uri" :alt="$t(t('Selected photo ','Foto elegida ')+(i+1))">
           <button :disabled="busy" @click="photos.splice(i,1);clearResult()">{{t('Remove','Quitar')}} {{i+1}}</button>
         </figure>
       </div>
@@ -149,15 +152,15 @@ async function confirmMatch(match:Match){
         </div>
       </section>
       <template v-if="card">
-        <img :src="card" :alt="t('Provisional identification card','Tarjeta provisional')">
+        <img :src="card" :alt="$t(t('Provisional identification card','Tarjeta provisional'))">
         <p>{{t('The card excludes photos, serial numbers and collection details.','Sin fotos, números de serie ni datos de tu colección.')}}</p>
-        <a :href="card" download="NumiAgent.png" class="button primary" @click="measure('card_download')">{{t('Download card','Descargar tarjeta')}}</a>
+        <a :href="$local(card)" download="NumiAgent.png" class="button primary" @click="measure('card_download')">{{t('Download card','Descargar tarjeta')}}</a>
       </template>
       <section v-if="terms && offer">
         <h2>{{offer.benefit}}</h2><p>{{terms}}</p>
         <p>{{t('Scanning stays free.','Escanear sigue siendo gratis.')}}</p>
-        <a :href="offer.checkout" class="button primary" @click="measure('checkout_start')">{{offer.benefit}}</a>
-        <a :href="offer.manage">{{t('Manage or cancel','Gestionar o cancelar')}}</a>
+        <a :href="$local(offer.checkout)" class="button primary" @click="measure('checkout_start')">{{offer.benefit}}</a>
+        <a :href="$local(offer.manage)">{{t('Manage or cancel','Gestionar o cancelar')}}</a>
         <button @click="dismissed=true;measure('offer_dismiss')">{{t('Continue free','Seguir gratis')}}</button>
       </section>
       <button v-if="photos.length" :disabled="busy" @click="clearResult();photos=[]">{{t('Clear photos and results','Borrar fotos y resultados')}}</button>
@@ -166,8 +169,8 @@ async function confirmMatch(match:Match){
       <h2>{{t('Keep your photos offline','Guarda tus fotos sin conexión')}}</h2>
       <p>{{t('Scan on your iPhone or iPad and keep both sides together in a private collection. No email needed.',
         'Escanea en tu iPhone o iPad y guarda ambas caras en una colección privada. No necesitas correo electrónico.')}}</p>
-      <a v-if="available" :href="campaign||appStoreUrl" class="button" @click="measure('store_click')">{{t('Download on the App Store','Descargar en el App Store')}}</a>
-      <a :href="es?'/es':'/identify-coin-from-photo'">{{t('Tips for clearer photos','Cómo funciona')}}</a>
+      <a v-if="available" :href="$local(campaign||appStoreUrl)" class="button" @click="measure('store_click')">{{t('Download on the App Store','Descargar en el App Store')}}</a>
+      <a :href="$local(es?'/es':'/identify-coin-from-photo')">{{t('Tips for clearer photos','Cómo funciona')}}</a>
     </aside>
   </div>
 </template>

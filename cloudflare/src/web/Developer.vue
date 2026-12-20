@@ -54,43 +54,43 @@ onMounted(()=>action(load))
 </script>
 
 <template>
-  <h1>Developer access</h1>
-  <p>Create an API key for your own scripts or authorize a remote MCP client for this account.</p>
-  <p v-if="error" class="error" role="alert">{{error}}</p>
-  <p v-if="status" role="status">{{status}}</p>
+  <h1>{{ $t("Developer access") }}</h1>
+  <p>{{ $t("Create an API key for your own scripts or authorize a remote MCP client for this account.") }}</p>
+  <p v-if="error" class="error" role="alert">{{$t(error)}}</p>
+  <p v-if="status" role="status">{{$t(status)}}</p>
   <section class="panel">
-    <h2>REST API keys</h2>
-    <p>Keys can read your private catalog, photographs, valuations and related records. Each key expires after {{developerKeyLifespanDays}} days.</p>
-    <p><a href="/developers/api">REST API guide</a> · <a href="/openapi.json">OpenAPI specification</a></p>
+    <h2>{{ $t("REST API keys") }}</h2>
+    <p>{{ $t("Keys can read your private catalog, photographs, valuations and related records. Each key expires after") }} {{developerKeyLifespanDays}} {{ $t("days.") }}</p>
+    <p><a :href="$local('/developers/api')">{{ $t("REST API guide") }}</a> · <a :href="$local('/openapi.json')">{{ $t("OpenAPI specification") }}</a></p>
     <form @submit.prevent="action(create)">
-      <label>Key name <input v-model="label" required maxlength="80" autocomplete="off" placeholder="Inventory sync"></label>
-      <button class="primary" :disabled="busy || !label.trim() || !!secret">Create read-only key</button>
+      <label>{{ $t("Key name") }} <input v-model="label" required maxlength="80" autocomplete="off" :placeholder="$t('Inventory sync')"></label>
+      <button class="primary" :disabled="busy || !label.trim() || !!secret">{{ $t("Create read-only key") }}</button>
     </form>
     <div v-if="secret" class="panel developer-secret">
-      <p>Copy this secret now. It can only be viewed here, immediately after creation.</p>
-      <label>New API key <input :value="secret" readonly spellcheck="false" autocomplete="off"></label>
-      <button :disabled="busy" @click="action(()=>copy(secret,'API key copied.'))">Copy key</button>
-      <button type="button" @click="secret=''">Hide key</button>
+      <p>{{ $t("Copy this secret now. It can only be viewed here, immediately after creation.") }}</p>
+      <label>{{ $t("New API key") }} <input :value="secret" readonly spellcheck="false" autocomplete="off"></label>
+      <button :disabled="busy" @click="action(()=>copy(secret,'API key copied.'))">{{ $t("Copy key") }}</button>
+      <button type="button" @click="secret=''">{{ $t("Hide key") }}</button>
     </div>
-    <p v-if="!loading && !keys.length">No active API keys.</p>
+    <p v-if="!loading && !keys.length">{{ $t("No active API keys.") }}</p>
     <ul v-if="keys.length" class="record-list">
       <li v-for="key in keys" :key="key.id">
-        <strong>{{key.label}}</strong><small>{{key.scope}} · Expires {{date(key.expires)}}</small>
-        <button :disabled="busy" @click="action(()=>revokeKey(key.id))">Revoke key</button>
+        <strong>{{key.label}}</strong><small>{{key.scope}} {{ $t("· Expires") }} {{date(key.expires)}}</small>
+        <button :disabled="busy" @click="action(()=>revokeKey(key.id))">{{ $t("Revoke key") }}</button>
       </li>
     </ul>
   </section>
   <section class="panel">
-    <h2>MCP connections</h2>
-    <p>Add this Streamable HTTP endpoint in your MCP client. Sign in and approve access from the client’s authorization flow.</p>
-    <label>MCP server URL <input :value="mcp" readonly spellcheck="false"></label>
-    <button :disabled="busy" @click="action(()=>copy(mcp,'MCP server URL copied.'))">Copy MCP URL</button>
-    <p><a href="/developers/mcp">MCP connection guide and tool reference</a></p>
-    <p v-if="!loading && !grants.length">No MCP clients authorized.</p>
+    <h2>{{ $t("MCP connections") }}</h2>
+    <p>{{ $t("Add this Streamable HTTP endpoint in your MCP client. Sign in and approve access from the client’s authorization flow.") }}</p>
+    <label>{{ $t("MCP server URL") }} <input :value="mcp" readonly spellcheck="false"></label>
+    <button :disabled="busy" @click="action(()=>copy(mcp,'MCP server URL copied.'))">{{ $t("Copy MCP URL") }}</button>
+    <p><a :href="$local('/developers/mcp')">{{ $t("MCP connection guide and tool reference") }}</a></p>
+    <p v-if="!loading && !grants.length">{{ $t("No MCP clients authorized.") }}</p>
     <ul v-if="grants.length" class="record-list">
       <li v-for="grant in grants" :key="grant.id">
-        <strong>{{grant.client_id}}</strong><small>{{grant.scopes}} · Authorized {{date(grant.created)}}</small>
-        <button :disabled="busy" @click="action(()=>revokeGrant(grant.id))">Revoke client</button>
+        <strong>{{grant.client_id}}</strong><small>{{grant.scopes}} {{ $t("· Authorized") }} {{date(grant.created)}}</small>
+        <button :disabled="busy" @click="action(()=>revokeGrant(grant.id))">{{ $t("Revoke client") }}</button>
       </li>
     </ul>
   </section>

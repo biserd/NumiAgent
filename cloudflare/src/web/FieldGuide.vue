@@ -27,91 +27,91 @@ onMounted(async()=>{
 <template>
   <div class="public-page">
     <header class="guide-nav wrap">
-      <a class="brand" :href="es?'/es':'/'"><img src="/mark.svg" width="36" height="36" alt="">Numi<span>Agent</span></a>
-      <a v-if="!es && path!=='/reference'" href="/reference">Field guide</a>
-      <a v-if="page.alternate" :href="page.alternate" :lang="es?'en':'es'">{{es?'English':'Español'}}</a>
-      <a v-if="!scan" class="button gold" :href="es?'/es/identificar':'/scan'">{{es?'Identificar gratis':button}}</a>
+      <a class="brand" :href="$local(es?'/es':'/')"><img src="/mark.svg" width="36" height="36" alt="">Numi<span>Agent</span></a>
+      <a v-if="!es && path!=='/reference'" :href="$local('/reference')">{{ $t("Field guide") }}</a>
+      <LanguagePicker/>
+      <a v-if="!scan" class="button gold" :href="$local(es?'/es/identificar':'/scan')">{{$t(es?'Identificar gratis':button)}}</a>
     </header>
     <main class="information">
       <div class="wrap guide">
-        <nav v-if="page.crumbs.length" :aria-label="es?'Ruta':'Breadcrumb'">
+        <nav v-if="page.crumbs.length" :aria-label="$t(es?'Ruta':'Breadcrumb')">
           <template v-for="(c,i) of page.crumbs" :key="c.href">
             <span v-if="i" aria-hidden="true"> / </span>
-            <a v-if="i+1<page.crumbs.length" :href="c.href">{{c.label}}</a><span v-else aria-current="page">{{c.label}}</span>
+            <a v-if="i+1<page.crumbs.length" :href="$local(c.href)">{{$t(c.label)}}</a><span v-else aria-current="page">{{$t(c.label)}}</span>
           </template>
         </nav>
         <div class="intro" :class="{illustrated:g?.image||path==='/es'}">
           <div>
-            <p v-if="g && labels" class="eyebrow">{{labels[0]}} · {{g.denomination}} · {{g.period}}</p>
-            <h1>{{page.title}}</h1>
-            <p>{{page.description}}</p>
-            <a v-if="path==='/es' && available" class="button primary" :href="page.campaign||appStoreUrl" @click="measure('store_click')">Descargar en el App Store</a>
+            <p v-if="g && labels" class="eyebrow">{{$t(labels[0])}} · {{$t(g.denomination)}} · {{$t(g.period)}}</p>
+            <h1>{{$t(page.title)}}</h1>
+            <p>{{$t(page.description)}}</p>
+            <a v-if="path==='/es' && available" class="button primary" :href="$local(page.campaign||appStoreUrl)" @click="measure('store_click')">{{ $t("Descargar en el App Store") }}</a>
           </div>
           <figure v-if="g?.image">
-            <img :src="'/reference/images/'+g.image.digest+'.png'" width="500" height="500" :alt="g.image.alt">
-            <figcaption><a :href="g.image.source">{{g.image.credit}}</a> · {{g.image.license}}</figcaption>
+            <img :src="'/reference/images/'+g.image.digest+'.png'" width="500" height="500" :alt="$t(g.image.alt)">
+            <figcaption><a :href="$local(g.image.source)">{{g.image.credit}}</a> · {{g.image.license}}</figcaption>
           </figure>
-          <img v-else-if="path==='/es'" src="/launch-media/iphone-ipad.jpg" width="1100" height="880" alt="Galería y ficha de NumiAgent en el iPhone y el iPad">
+          <img v-else-if="path==='/es'" src="/launch-media/iphone-ipad.jpg" width="1100" height="880" :alt="$t('Galería y ficha de NumiAgent en el iPhone y el iPad')">
         </div>
         <ImprovedLead v-if="page.revision" :revision="page.revision"/>
         <FreeScan v-if="scan" :es="es" :available="available" :campaign="page.campaign"/>
         <Weekly v-else-if="path==='/weekly'" :available="page.weekly"/>
         <CollectorTools v-else-if="path.startsWith('/tools/')" :page="page" :path="path"/>
         <article v-else-if="article">
-          <p class="eyebrow">Reviewed {{page.reviewed}}</p>
+          <p class="eyebrow">{{ $t("Reviewed") }} {{$t(page.reviewed)}}</p>
           <GuideStudy v-if="article.research" :guide="article.research" references/>
           <section v-for="part of article.sections" :key="part.label">
-            <h2>{{part.label}}</h2>
+            <h2>{{$t(part.label)}}</h2>
             <div class="compare">
               <div v-for="(ref,i) in article.guides" :key="ref.path">
-                <h3><a :href="ref.path">{{ref.keyword}}</a></h3>
-                <p>{{i===0?part.left:part.right}}</p>
+                <h3><a :href="$local(ref.path)">{{$t(ref.keyword)}}</a></h3>
+                <p>{{$t(i===0?part.left:part.right)}}</p>
               </div>
             </div>
           </section>
-          <section><h2>Try it on your coin</h2><p>{{article.method}}</p>
-            <a class="button primary" href="/scan">Check my coin from photos</a></section>
-          <section><h2>Sources for each identification</h2>
-            <div class="compare"><div v-for="ref in article.guides" :key="ref.path"><h3>{{ref.keyword}}</h3>
-              <p v-for="s of ref.sources" :key="s.url"><a :href="s.url">{{s.name}}</a></p></div></div></section>
+          <section><h2>{{ $t("Try it on your coin") }}</h2><p>{{$t(article.method)}}</p>
+            <a class="button primary" :href="$local('/scan')">{{ $t("Check my coin from photos") }}</a></section>
+          <section><h2>{{ $t("Sources for each identification") }}</h2>
+            <div class="compare"><div v-for="ref in article.guides" :key="ref.path"><h3>{{$t(ref.keyword)}}</h3>
+              <p v-for="s of ref.sources" :key="s.url"><a :href="$local(s.url)">{{s.name}}</a></p></div></div></section>
         </article>
         <template v-else-if="g && labels">
           <div class="read">
             <GuideStudy v-if="g.study" :guide="g"/>
             <template v-else>
               <section v-for="(para,i) in [g.front,g.back,g.check]" :key="i">
-                <h2>{{labels[i+1]}}</h2><p>{{para}}</p>
+                <h2>{{$t(labels[i+1])}}</h2><p>{{$t(para)}}</p>
               </section>
             </template>
             <section>
-              <h2>Compare your {{g.category==='banknotes'?'note':'coin'}}</h2>
-              <p>Check the suggestion against the design above. If a detail is unclear, keep it open for review.</p>
-              <a class="button primary" href="/scan">Identify from photos</a>
-              <a v-if="available" :href="page.campaign||appStoreUrl" data-marketing-event="app_store_click">Save a collection on iPhone or iPad</a>
+              <h2>{{ $t("Compare your") }} {{$t(g.category==='banknotes'?'note':'coin')}}</h2>
+              <p>{{ $t("Check the suggestion against the design above. If a detail is unclear, keep it open for review.") }}</p>
+              <a class="button primary" :href="$local('/scan')">{{ $t("Identify from photos") }}</a>
+              <a v-if="available" :href="$local(page.campaign||appStoreUrl)" data-marketing-event="app_store_click">{{ $t("Save a collection on iPhone or iPad") }}</a>
             </section>
-            <section><h2>Sources</h2><p v-for="(s,i) of g.sources" :key="s.url"><span v-if="g.study">{{i+1}}. </span><a :href="s.url">{{s.name}}</a></p><small>Reviewed {{page.revision?.updated??page.reviewed}}</small></section>
+            <section><h2>{{ $t("Sources") }}</h2><p v-for="(s,i) of g.sources" :key="s.url"><span v-if="g.study">{{i+1}}. </span><a :href="$local(s.url)">{{s.name}}</a></p><small>{{ $t("Reviewed") }} {{$t(page.revision?.updated??page.reviewed)}}</small></section>
           </div>
         </template>
         <div v-else-if="es" class="read">
-          <section><h2>De la foto a tu colección</h2><p>Elige una o dos fotos en cualquier orden. Comprueba la fecha, el país y la denominación antes de guardar la ficha. Si faltan detalles, puedes corregirla más tarde.</p></section>
-          <section><h2>Tú eliges qué compartir</h2><p>La aplicación para iPhone y iPad permite identificar piezas sin conexión. La herramienta web envía solo las fotos que elijas para la búsqueda. Puedes crear una tarjeta para pedir una segunda opinión.</p></section>
-          <a href="/es/identificar" class="button primary">Probar con mis fotos</a>
+          <section><h2>{{ $t("De la foto a tu colección") }}</h2><p>{{ $t("Elige una o dos fotos en cualquier orden. Comprueba la fecha, el país y la denominación antes de guardar la ficha. Si faltan detalles, puedes corregirla más tarde.") }}</p></section>
+          <section><h2>{{ $t("Tú eliges qué compartir") }}</h2><p>{{ $t("La aplicación para iPhone y iPad permite identificar piezas sin conexión. La herramienta web envía solo las fotos que elijas para la búsqueda. Puedes crear una tarjeta para pedir una segunda opinión.") }}</p></section>
+          <a :href="$local('/es/identificar')" class="button primary">{{ $t("Probar con mis fotos") }}</a>
         </div>
-        <p v-if="!es&&!scan&&path!=='/tools'"><a href="/tools">Free collector tools</a><span v-if="page.weekly&&path!=='/weekly'"> · <a href="/weekly">Join NumiAgent Weekly</a></span></p>
-        <section v-if="page.links.length&&!path.startsWith('/tools/')"><h2>{{g?'Compare related issues':path==='/tools'?'Choose a tool':'Browse the field guide'}}</h2>
-          <div class="links"><a v-for="link of page.links" :key="link.path" :href="link.path">{{link.title}}</a></div>
+        <p v-if="!es&&!scan&&path!=='/tools'"><a :href="$local('/tools')">{{ $t("Free collector tools") }}</a><span v-if="page.weekly&&path!=='/weekly'"> · <a :href="$local('/weekly')">{{ $t("Join NumiAgent Weekly") }}</a></span></p>
+        <section v-if="page.links.length&&!path.startsWith('/tools/')"><h2>{{$t(g?'Compare related issues':path==='/tools'?'Choose a tool':'Browse the field guide')}}</h2>
+          <div class="links"><a v-for="link of page.links" :key="link.path" :href="$local(link.path)">{{$t(link.title)}}</a></div>
         </section>
-        <section v-else-if="path==='/reference'"><h2>Start with the details you can read</h2>
-          <p>Photograph both sides under soft light. Read the denomination, then the date. Keep the same piece in frame and leave unclear marks unresolved.</p>
-          <p><a href="/identify-coin-from-photo">Photo identification guide</a> · <a href="/blog/identify-roman-coins">Roman coins</a> · <a href="/blog/catalog-banknote-collection">Banknotes</a></p>
+        <section v-else-if="path==='/reference'"><h2>{{ $t("Start with the details you can read") }}</h2>
+          <p>{{ $t("Photograph both sides under soft light. Read the denomination, then the date. Keep the same piece in frame and leave unclear marks unresolved.") }}</p>
+          <p><a :href="$local('/identify-coin-from-photo')">{{ $t("Photo identification guide") }}</a> · <a :href="$local('/blog/identify-roman-coins')">{{ $t("Roman coins") }}</a> · <a :href="$local('/blog/catalog-banknote-collection')">{{ $t("Banknotes") }}</a></p>
         </section>
       </div>
     </main>
     <SiteNav v-if="!es&&!scan" footer :path="path" :app-store-available="available"/>
     <footer v-else class="guide-nav wrap">
-      <a href="/privacy">{{es?'Privacidad (inglés)':'Privacy'}}</a>
-      <a href="/terms">{{es?'Condiciones (inglés)':'Terms'}}</a>
-      <a href="/contact">{{es?'Contacto':'Contact'}}</a>
+      <a :href="$local('/privacy')">{{$t(es?'Privacidad (inglés)':'Privacy')}}</a>
+      <a :href="$local('/terms')">{{$t(es?'Condiciones (inglés)':'Terms')}}</a>
+      <a :href="$local('/contact')">{{$t(es?'Contacto':'Contact')}}</a>
       <AnalyticsPreference :spanish="es" :first-party-only="scan"/>
     </footer>
   </div>

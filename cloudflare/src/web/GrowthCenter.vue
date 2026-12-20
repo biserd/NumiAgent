@@ -65,96 +65,96 @@ onMounted(()=>load())
 </script>
 <template>
 <div class="center">
-  <aside><a href="/" class="word"><img src="/mark.svg" width="34" height="34" alt="">NumiAgent</a><small>Growth center</small>
-    <nav aria-label="Workspace"><button v-for="p in pages" :key="p" :aria-current="page===p?'page':undefined" @click="page=p">{{p}}</button></nav>
-    <select class="compact" aria-label="Open workspace section" v-model="page"><option v-for="p in pages" :key="p">{{p}}</option></select>
-    <div v-if="data" class="badge">{{data.mode}} · {{data.policy.paused?'Paused':modes[data.policy.mode]}}</div>
+  <aside><a :href="$local('/')" class="word"><img src="/mark.svg" width="34" height="34" alt="">NumiAgent</a><small>{{ $t("Growth center") }}</small>
+    <nav :aria-label="$t('Workspace')"><button v-for="p in pages" :key="p" :aria-current="page===p?'page':undefined" @click="page=p">{{$t(p)}}</button></nav>
+    <select class="compact" :aria-label="$t('Open workspace section')" v-model="page"><option v-for="p in pages" :key="p" :value="p">{{$t(p)}}</option></select>
+    <div v-if="data" class="badge">{{data.mode}} · {{$t(data.policy.paused?'Paused':modes[data.policy.mode])}}</div>
   </aside>
   <main>
-    <header><div><small>Private workspace · UTC</small><h1>{{page}}</h1></div>
-      <button :disabled="busy" @click="load()">Refresh</button></header>
-    <p role="status">{{message||(!data?'Loading reports…':'')}}</p>
+    <header><LanguagePicker/><div><small>{{ $t("Private workspace · UTC") }}</small><h1>{{$t(page)}}</h1></div>
+      <button :disabled="busy" @click="load()">{{ $t("Refresh") }}</button></header>
+    <p role="status">{{$t(message||(!data?'Loading reports…':''))}}</p>
     <template v-if="data">
-      <div v-if="data.policy.paused" class="alert">Automation is paused. Review the settings before resuming.</div>
+      <div v-if="data.policy.paused" class="alert">{{ $t("Automation is paused. Review the settings before resuming.") }}</div>
       <template v-if="page==='Overview'">
-        <p>Last 30 days · {{data.inventory[0]?.guides}} guides · {{data.leads[0]?.subscribers}} active subscribers</p>
-        <p v-if="data.autoWeb && data.policy.mode===3 && !data.policy.paused">Verified guides publish automatically. Scheduled articles go live when due and validated. Check holds below.</p>
-        <p v-else-if="data.seo.some(r=>r.state==='draft')"><button @click="page='SEO desk'">Review new pages and revisions →</button></p>
-        <div class="focus"><small>This week</small><h2>{{report?.learned[0]??'Waiting for the first report'}}</h2>
-          <p>{{report?.next[0]??'The next scheduled cycle will rank topics.'}}</p>
-          <button @click="page='Learning'">Review decisions →</button></div>
-        <div class="grid"><article v-for="[name,value] in stats" :key="String(name)"><span>{{name}}</span><strong>{{value??'—'}}</strong></article></div>
-        <p>Missing observations appear as dashes. Web counts cover consenting tabs. Collectors confirm their own suggestions.</p>
+        <p>{{ $t("Last 30 days ·") }} {{data.inventory[0]?.guides}} {{ $t("guides ·") }} {{data.leads[0]?.subscribers}} {{ $t("active subscribers") }}</p>
+        <p v-if="data.autoWeb && data.policy.mode===3 && !data.policy.paused">{{ $t("Verified guides publish automatically. Scheduled articles go live when due and validated. Check holds below.") }}</p>
+        <p v-else-if="data.seo.some(r=>r.state==='draft')"><button @click="page='SEO desk'">{{ $t("Review new pages and revisions →") }}</button></p>
+        <div class="focus"><small>{{ $t("This week") }}</small><h2>{{$t(report?.learned[0]??'Waiting for the first report')}}</h2>
+          <p>{{$t(report?.next[0]??'The next scheduled cycle will rank topics.')}}</p>
+          <button @click="page='Learning'">{{ $t("Review decisions →") }}</button></div>
+        <div class="grid"><article v-for="[name,value] in stats" :key="String(name)"><span>{{$t(name)}}</span><strong>{{$t(value??'—')}}</strong></article></div>
+        <p>{{ $t("Missing observations appear as dashes. Web counts cover consenting tabs. Collectors confirm their own suggestions.") }}</p>
       </template>
       <template v-if="page==='Opportunities'">
-        <h2>Page reviews</h2>
-        <p>Checked after 7, 14, 30, 60 and 90 days. Limited data leaves the page unchanged.</p>
-        <details v-for="r in data.revisit" :key="String(r.path)+r.milestone+r.observed"><summary>Day {{r.milestone}} · {{r.status}} · {{r.path}}</summary>
-          <p>{{r.detail}}</p><a :href="String(r.path)">Open page</a><pre>{{JSON.stringify(JSON.parse(String(r.evidence)),null,2)}}</pre></details>
-        <h2>Search priorities</h2><p>Scores reflect search demand, likely effort and completed tests. Open a topic to see its inputs.</p>
+        <h2>{{ $t("Page reviews") }}</h2>
+        <p>{{ $t("Checked after 7, 14, 30, 60 and 90 days. Limited data leaves the page unchanged.") }}</p>
+        <details v-for="r in data.revisit" :key="String(r.path)+r.milestone+r.observed"><summary>{{ $t("Day") }} {{$t(r.milestone)}} · {{$t(r.status)}} · {{r.path}}</summary>
+          <p>{{r.detail}}</p><a :href="$local(String(r.path))">{{ $t("Open page") }}</a><pre>{{JSON.stringify(JSON.parse(String(r.evidence)),null,2)}}</pre></details>
+        <h2>{{ $t("Search priorities") }}</h2><p>{{ $t("Scores reflect search demand, likely effort and completed tests. Open a topic to see its inputs.") }}</p>
         <details v-for="i in data.ideas" :key="i.topic"><summary><b>{{i.score}}</b> {{i.topic}} · {{i.cluster}}</summary>
-          <p>{{i.hypothesis}}</p><a :href="String(i.target)">{{i.target}}</a> · {{i.evidence}}
+          <p>{{i.hypothesis}}</p><a :href="$local(String(i.target))">{{i.target}}</a> · {{i.evidence}}
           <pre>{{JSON.stringify(JSON.parse(String(i.inputs)),null,2)}}</pre></details>
       </template>
       <section v-if="page==='App Store'">
-        <h2>US App Store search</h2>
-        <p>US estimates from DataForSEO. We sample up to 1,000 terms per core app and 100 per additional competitor. The table shows up to 100 terms. Volume is estimated monthly demand. Positive gains mean a better rank than last week. A blank rank means the term was outside our sample or data was unavailable.</p>
-        <p>Higher priority reflects demand, competitor rank, our recent movement and available page results. Proposals are private. Apple reviews listing changes.</p>
+        <h2>{{ $t("US App Store search") }}</h2>
+        <p>{{ $t("US estimates from DataForSEO. We sample up to 1,000 terms per core app and 100 per additional competitor. The table shows up to 100 terms. Volume is estimated monthly demand. Positive gains mean a better rank than last week. A blank rank means the term was outside our sample or data was unavailable.") }}</p>
+        <p>{{ $t("Higher priority reflects demand, competitor rank, our recent movement and available page results. Proposals are private. Apple reviews listing changes.") }}</p>
       </section>
       <SeoDesk v-if="page==='SEO desk'" :rows="data.seo" :terms="data.related" :busy="busy" :active="data.policy.mode===3&&!data.policy.paused" @decide="load"/>
       <PublicationCalendar v-if="page==='Calendar'" :rows="data.calendar" :busy="busy" :mail="data.sourcesConfigured.mail" :social="data.sourcesConfigured.social" @decide="load"/>
       <template v-if="page==='Content'">
-        <p>This library holds private briefs and media. Open Calendar to review scheduled articles, videos, social copy and newsletters.</p>
-        <div v-if="reviewed.length" class="actions"><button :disabled="busy" @click="load({action:'review',ids:reviewed,status:'approved'})">Approve {{reviewed.length}} selected</button>
-          <button :disabled="busy" @click="load({action:'review',ids:reviewed,status:'rejected'})">Reject selected</button></div>
+        <p>{{ $t("This library holds private briefs and media. Open Calendar to review scheduled articles, videos, social copy and newsletters.") }}</p>
+        <div v-if="reviewed.length" class="actions"><button :disabled="busy" @click="load({action:'review',ids:reviewed,status:'approved'})">{{ $t("Approve") }} {{reviewed.length}} {{ $t("selected") }}</button>
+          <button :disabled="busy" @click="load({action:'review',ids:reviewed,status:'rejected'})">{{ $t("Reject selected") }}</button></div>
         <section v-if="preview&&draft"><h2>{{draft.path}}</h2><pre>{{preview}}</pre>
-          <label v-if="draft.state==='draft'"><input type="checkbox" v-model="reviewed" :value="draft.id" :disabled="reviewed.length>=20&&!reviewed.includes(String(draft.id))"> Include this reviewed version</label>
+          <label v-if="draft.state==='draft'"><input type="checkbox" v-model="reviewed" :value="draft.id" :disabled="reviewed.length>=20&&!reviewed.includes(String(draft.id))"> {{ $t("Include this reviewed version") }}</label>
           <div v-if="draft.state==='approved'&&draft.kind==='media'&&data.sourcesConfigured.social">
-            <label>Owned Facebook channel · local time <input type="datetime-local" v-model="due"></label>
-            <button :disabled="!due||busy" @click="load({action:'schedule',id:draft.id,due:Date.parse(due)/1000})">Schedule this post</button>
+            <label>{{ $t("Owned Facebook channel · local time") }} <input type="datetime-local" v-model="due"></label>
+            <button :disabled="!due||busy" @click="load({action:'schedule',id:draft.id,due:Date.parse(due)/1000})">{{ $t("Schedule this post") }}</button>
           </div>
-          <button v-if="['approved','scheduled'].includes(String(draft.state))" :disabled="busy" @click="load({action:'review',ids:[draft.id],status:'rejected'})">Withdraw approval</button>
+          <button v-if="['approved','scheduled'].includes(String(draft.state))" :disabled="busy" @click="load({action:'review',ids:[draft.id],status:'rejected'})">{{ $t("Withdraw approval") }}</button>
         </section>
-        <div class="scroll"><table><thead><tr><th>Draft</th><th>Topic</th><th>Status</th></tr></thead><tbody>
-          <tr v-for="row in data.drafts" :key="row.id"><td><button :disabled="busy" @click="inspect(row)">{{row.kind}}</button></td><td>{{row.path}}</td><td>{{row.state}}</td></tr>
+        <div class="scroll"><table><thead><tr><th>{{ $t("Draft") }}</th><th>{{ $t("Topic") }}</th><th>{{ $t("Status") }}</th></tr></thead><tbody>
+          <tr v-for="row in data.drafts" :key="row.id"><td><button :disabled="busy" @click="inspect(row)">{{$t(row.kind)}}</button></td><td>{{row.path}}</td><td>{{$t(row.state)}}</td></tr>
         </tbody></table></div>
-        <details><summary>Welcome sequence</summary><p v-for="item in data.welcome" :key="item[0]">Day {{item[0]}} · {{item[1]}} — {{item[2]}}</p></details>
+        <details><summary>{{ $t("Welcome sequence") }}</summary><p v-for="item in data.welcome" :key="item[0]">{{ $t("Day") }} {{$t(item[0])}} · {{item[1]}} — {{item[2]}}</p></details>
       </template>
       <template v-if="page==='Experiments'">
-        <p>One consenting tab counts once per test. A scan failure or a first confirmation closes its 30-minute measurement window.</p>
+        <p>{{ $t("One consenting tab counts once per test. A scan failure or a first confirmation closes its 30-minute measurement window.") }}</p>
         <section v-for="t in data.tests" :key="t.id"><small>{{t.state}} · {{t.topic}}</small><h2>{{t.baseline}} → {{t.candidate}}</h2>
           <p>{{when(t.starts)}} – {{when(t.ends)}}</p>
-          <p v-for="r in data.counts.filter(r=>r.test===t.id)" :key="r.arm">{{r.arm}} · {{r.visits}} visits · {{r.confirms}} confirmations · {{r.errors}} errors</p>
-          <details><summary>Protocol and outcome</summary><pre>{{JSON.stringify(JSON.parse(String(t.protocol)),null,2)}}
+          <p v-for="r in data.counts.filter(r=>r.test===t.id)" :key="r.arm">{{r.arm}} · {{r.visits}} {{ $t("visits ·") }} {{r.confirms}} {{ $t("confirmations ·") }} {{r.errors}} {{ $t("errors") }}</p>
+          <details><summary>{{ $t("Protocol and outcome") }}</summary><pre>{{JSON.stringify(JSON.parse(String(t.protocol)),null,2)}}
 {{t.decision?JSON.stringify(JSON.parse(String(t.decision)),null,2):'Awaiting evidence'}}</pre></details>
-          <button v-if="['live','running'].includes(String(t.state))" :disabled="busy" @click="load({action:'revert',id:t.id})">Stop and restore control</button>
+          <button v-if="['live','running'].includes(String(t.state))" :disabled="busy" @click="load({action:'revert',id:t.id})">{{ $t("Stop and restore control") }}</button>
         </section>
-        <p v-if="!data.tests.length">No eligible experiment yet.</p>
+        <p v-if="!data.tests.length">{{ $t("No eligible experiment yet.") }}</p>
       </template>
       <template v-if="page==='Learning'">
-        <section v-for="r in data.reports" :key="r.week"><small>Report · {{r.week}}</small>
-          <template v-for="key in ['learned','improved','next']" :key="key"><h2>{{key==='learned'?'What we learned':key==='improved'?'What changed':'What to check next'}}</h2>
+        <section v-for="r in data.reports" :key="r.week"><small>{{ $t("Report ·") }} {{r.week}}</small>
+          <template v-for="key in ['learned','improved','next']" :key="key"><h2>{{$t(key==='learned'?'What we learned':key==='improved'?'What changed':'What to check next')}}</h2>
             <p v-for="line in JSON.parse(String(r.body))[key]" :key="line">{{line}}</p></template>
-          <details><summary>Metrics, pending reviews and evidence</summary><pre>{{JSON.stringify(JSON.parse(String(r.body)),null,2)}}</pre></details>
+          <details><summary>{{ $t("Metrics, pending reviews and evidence") }}</summary><pre>{{JSON.stringify(JSON.parse(String(r.body)),null,2)}}</pre></details>
         </section>
       </template>
       <template v-if="page==='Automation'">
-        <section><h2>Operating policy</h2>
-          <div class="actions"><label>Level <select v-model.number="plan"><option v-for="(mode,n) in modes" :key="mode" :value="n">{{mode}}</option></select></label>
-            <label>Explore % <input type="number" min="0" max="50" v-model.number="explore"></label>
-            <button :disabled="busy" @click="config(Boolean(data.policy.paused))">Save</button>
-            <button :disabled="busy" @click="config(!data.policy.paused)">{{data.policy.paused?'Resume':'Pause automation'}}</button></div>
-          <p>Stopping interrupts the active trial. Earlier evidence remains in history.</p>
-          <button :disabled="busy||Boolean(data.policy.paused)" @click="load({action:'bootstrap'})">Run eligible local jobs</button>
+        <section><h2>{{ $t("Operating policy") }}</h2>
+          <div class="actions"><label>{{ $t("Level") }} <select v-model.number="plan"><option v-for="(mode,n) in modes" :key="mode" :value="n">{{$t(mode)}}</option></select></label>
+            <label>{{ $t("Explore %") }} <input type="number" min="0" max="50" v-model.number="explore"></label>
+            <button :disabled="busy" @click="config(Boolean(data.policy.paused))">{{ $t("Save") }}</button>
+            <button :disabled="busy" @click="config(!data.policy.paused)">{{$t(data.policy.paused?'Resume':'Pause automation')}}</button></div>
+          <p>{{ $t("Stopping interrupts the active trial. Earlier evidence remains in history.") }}</p>
+          <button :disabled="busy||Boolean(data.policy.paused)" @click="load({action:'bootstrap'})">{{ $t("Run eligible local jobs") }}</button>
         </section>
-        <h2>Connections</h2><div class="grid"><p v-for="(active,name) in data.sourcesConfigured" :key="name">{{name}} · {{active?'Configured':'Off'}}</p></div>
-        <h2>Limits</h2><p>Daily / weekly / monthly ceilings. Sources without a budget stay off.</p>
-        <p v-for="(values,key) in data.limits" :key="key">{{key}} · {{values.map(v=>key==='dataforseo'?'$'+v/1000000:v).join(' / ')}}</p>
+        <h2>{{ $t("Connections") }}</h2><div class="grid"><p v-for="(active,name) in data.sourcesConfigured" :key="name">{{$t(name)}} · {{$t(active?'Configured':'Off')}}</p></div>
+        <h2>{{ $t("Limits") }}</h2><p>{{ $t("Daily / weekly / monthly ceilings. Sources without a budget stay off.") }}</p>
+        <p v-for="(values,key) in data.limits" :key="key">{{$t(key)}} · {{$t(values.map(v=>key==='dataforseo'?'$'+v/1000000:v).join(' / '))}}</p>
       </template>
-      <section v-for="[title,rows] in sections" :key="title"><h2>{{title}}</h2>
-        <p v-if="!rows.length">No records in this window.</p>
-        <div v-else class="scroll"><table><thead><tr><th v-for="key in Object.keys(rows[0])" :key="key">{{key}}</th></tr></thead>
-          <tbody><tr v-for="(row,i) of rows" :key="i"><td v-for="(value,key) of row" :key="key">{{value??'—'}}</td></tr></tbody></table></div>
+      <section v-for="[title,rows] in sections" :key="title"><h2>{{$t(title)}}</h2>
+        <p v-if="!rows.length">{{ $t("No records in this window.") }}</p>
+        <div v-else class="scroll"><table><thead><tr><th v-for="key in Object.keys(rows[0])" :key="key">{{$t(key)}}</th></tr></thead>
+          <tbody><tr v-for="(row,i) of rows" :key="i"><td v-for="(value,key) of row" :key="key">{{$t(value??'—')}}</td></tr></tbody></table></div>
       </section>
     </template>
   </main>

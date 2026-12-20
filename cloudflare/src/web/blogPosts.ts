@@ -12,7 +12,7 @@ const auctionPrices = '/blog/compare-coin-auction-prices'
 const checklist = '/blog/build-a-roman-emperor-coin-checklist'
 const romanCoins = '/blog/identify-roman-coins'
 const banknotes = '/blog/catalog-banknote-collection'
-export const blogDate = (date:string) => new Intl.DateTimeFormat('en-US',{
+export const blogDate = (date:string,lang='en') => new Intl.DateTimeFormat(lang==='en'?'en-US':lang,{
   dateStyle:'long',timeZone:'UTC'
 }).format(new Date(date))
 

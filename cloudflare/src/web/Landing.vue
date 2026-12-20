@@ -24,38 +24,38 @@ const step = computed(()=>steps[selected.value])
     <SiteNav landing/>
     <main>
       <section class="hero wrap">
-        <div class="hero-copy"><h1>Your collection.<br><em>Yours to keep.</em></h1>
-          <p v-if="appStoreAvailable" class="hero-description">NumiAgent is a private coin and banknote scanner for iPhone and iPad. Photograph both sides, review the identification and keep a searchable collection offline. Start without an account.</p>
-          <p v-else class="hero-description">Scan both sides of your coins and banknotes. Review matches and build a searchable collection on your iPhone or iPad, even offline and without an email.</p>
+        <div class="hero-copy"><h1>{{ $t("Your collection.") }}<br><em>{{ $t("Yours to keep.") }}</em></h1>
+          <p v-if="appStoreAvailable" class="hero-description">{{ $t("NumiAgent is a private coin and banknote scanner for iPhone and iPad. Photograph both sides, review the identification and keep a searchable collection offline. Start without an account.") }}</p>
+          <p v-else class="hero-description">{{ $t("Scan both sides of your coins and banknotes. Review matches and build a searchable collection on your iPhone or iPad, even offline and without an email.") }}</p>
           <LaunchActions :available="appStoreAvailable" home/>
         </div>
-        <figure class="hero-art native-hero"><img src="/launch-media/iphone-ipad.jpg" alt="NumiAgent on iPhone and iPad showing a coin photo and the searchable collection" width="1100" height="880" fetchpriority="high">
-          <figcaption>NumiAgent on iPhone and iPad · demo collection</figcaption>
+        <figure class="hero-art native-hero"><img src="/launch-media/iphone-ipad.jpg" :alt="$t('NumiAgent on iPhone and iPad showing a coin photo and the searchable collection')" width="1100" height="880" fetchpriority="high">
+          <figcaption>{{ $t("NumiAgent on iPhone and iPad · demo collection") }}</figcaption>
         </figure>
       </section>
       <section class="workflow" id="workflow"><div class="wrap">
-        <h2>From the tray to your next find.</h2>
-        <div class="step-tabs" aria-label="Preview the workflow"><button v-for="(s,index) in steps" :key="s.label" :aria-pressed="selected===index" @click="selected=index">{{ s.label }}</button></div>
-        <div class="step-preview collection-workflow"><div><h3>{{ step.title }}</h3><p>{{ step.description }}</p></div>
-          <img src="/collector-desk.jpg" alt="Collector holding a worn coin by its edge at a cataloging desk" width="960" height="640" loading="lazy">
+        <h2>{{ $t("From the tray to your next find.") }}</h2>
+        <div class="step-tabs" :aria-label="$t('Preview the workflow')"><button v-for="(s,index) in steps" :key="s.label" :aria-pressed="selected===index" @click="selected=index">{{ $t(s.label) }}</button></div>
+        <div class="step-preview collection-workflow"><div><h3>{{ $t(step.title) }}</h3><p>{{ $t(step.description) }}</p></div>
+          <img src="/collector-desk.jpg" :alt="$t('Collector holding a worn coin by its edge at a cataloging desk')" width="960" height="640" loading="lazy">
         </div>
       </div></section>
       <LaunchDemo class="wrap"/>
       <LaunchWaitlist v-if="!appStoreAvailable"/>
-      <section class="features wrap" id="features" aria-label="Common collecting problems">
-        <article v-for="item in steps" :key="item.label"><h3>{{item.problem}}</h3><p>{{item.benefit}}</p></article>
+      <section class="features wrap" id="features" :aria-label="$t('Common collecting problems')">
+        <article v-for="item in steps" :key="item.label"><h3>{{$t(item.problem)}}</h3><p>{{$t(item.benefit)}}</p></article>
       </section>
-      <nav class="wrap launch-guides" aria-label="Start collecting">
-        <a :href="photoIdPath">Identify a coin from a photo</a>
-        <a :href="banknoteAppPath">Organize a banknote collection</a>
-        <a :href="toolsGuidePath">Compare numismatic tools and iPhone apps</a>
+      <nav class="wrap launch-guides" :aria-label="$t('Start collecting')">
+        <a :href="$local(photoIdPath)">{{ $t("Identify a coin from a photo") }}</a>
+        <a :href="$local(banknoteAppPath)">{{ $t("Organize a banknote collection") }}</a>
+        <a :href="$local(toolsGuidePath)">{{ $t("Compare numismatic tools and iPhone apps") }}</a>
       </nav>
       <section class="collection-privacy wrap" aria-labelledby="privacy-heading">
-        <h2 id="privacy-heading">You decide what leaves your device.</h2>
+        <h2 id="privacy-heading">{{ $t("You decide what leaves your device.") }}</h2>
         <div>
-          <p>Guest scans and drafts stay on your device. Online identification sends only the photos you select. Keep a copy with an encrypted backup, or export a spreadsheet and choose whether it includes private fields.</p>
-          <p>Prefer to work in a browser? Open a separate web collection with email sign-in. Your guest records stay on your device when you sign in.</p>
-          <a class="text-link" href="/privacy">Read how we handle your photos and records ↗</a>
+          <p>{{ $t("Guest scans and drafts stay on your device. Online identification sends only the photos you select. Keep a copy with an encrypted backup, or export a spreadsheet and choose whether it includes private fields.") }}</p>
+          <p>{{ $t("Prefer to work in a browser? Open a separate web collection with email sign-in. Your guest records stay on your device when you sign in.") }}</p>
+          <a class="text-link" :href="$local('/privacy')">{{ $t("Read how we handle your photos and records ↗") }}</a>
         </div>
       </section>
     </main>

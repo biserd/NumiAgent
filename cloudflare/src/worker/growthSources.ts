@@ -1,3 +1,4 @@
+import {intents} from './localeIntents'
 import {SignJWT,importPKCS8} from 'jose'
 import {z} from 'zod'
 import {all,one,run,type Env} from './core'
@@ -176,9 +177,14 @@ export async function keywordRefresh(env:Env,time:number,http:typeof fetch=fetch
     WHERE refreshed>=? ORDER BY score DESC LIMIT 200`,dayKey(time-7*86400))
   let count=0,calls=0,auth=''
   if(!limits(env).dataforseo?.every(v=>v>=250000))return 'No paid search budget'
-  for(const language of ['en','es']){
-    const keywords=topics.filter(t=>(t.cluster==='Spanish')===(language==='es')).map(t=>normal(t.topic))
-      .filter(q=>safeQuery(q)&&q.length<=80&&q.split(' ').length<=10)
+  const local=env.GROWTH_AUTOPUBLISH==='web-v2'
+  const markets=local?['en','es','pt'] as const:['en','es'] as const
+  for(const language of markets){
+    const country=local&&language==='pt'?'br':local&&language==='es'?'es':'us'
+    const location=country==='br'?2076:country==='es'?2724:2840
+    const words=topics.filter(t=>language==='es'?t.cluster==='Spanish':language==='en'&&t.cluster!=='Spanish').map(t=>normal(t.topic))
+    if(local&&language!=='en')words.push(...intents[language].flat())
+    const keywords=[...new Set(words.filter(q=>safeQuery(q)&&q.length<=80&&q.split(' ').length<=10))]
     if(!keywords.length)continue
     const id='dataforseo:'+monday(time)+':'+language
     if(await one(env,'SELECT 1 FROM engine_spend WHERE id=?',id))continue
@@ -192,7 +198,7 @@ export async function keywordRefresh(env:Env,time:number,http:typeof fetch=fetch
       const response=await http('https://api.dataforseo.com/v3/keywords_data/google_ads/search_volume/live',{
         method:'POST',redirect:'manual',signal:AbortSignal.timeout(90000),
         headers:{Authorization:auth,'Content-Type':'application/json'},
-        body:JSON.stringify([{keywords,location_code:2840,language_code:language}])})
+        body:JSON.stringify([{keywords,location_code:location,language_code:language}])})
       if(!response.ok)throw new KeywordFailure(language+' request HTTP '+statusCode(response.status)+'. Check the reservation before any retry.')
       const data=await response.json<{cost?:number;status_code?:number;tasks?:{status_code?:number}[]}>()
       if(typeof data.cost==='number'&&Number.isFinite(data.cost)&&data.cost>=0)actual=Math.ceil(data.cost*1e6)
@@ -202,7 +208,7 @@ export async function keywordRefresh(env:Env,time:number,http:typeof fetch=fetch
       const task=z.object({status_code:z.literal(20000),tasks:z.array(z.object({status_code:z.literal(20000),
         result:z.array(z.object({keyword:z.string(),search_volume:z.number().int().nonnegative().nullable()}))})).length(1)}).parse(data).tasks[0]
       const rows=task.result.filter(r=>keywords.includes(normal(r.keyword))&&r.search_volume!==null)
-        .map(r=>search(env,'DataForSEO',dayKey(time),normal(r.keyword),'',null,null,null,r.search_volume,'us'))
+        .map(r=>search(env,'DataForSEO',dayKey(time),normal(r.keyword),'',null,null,null,r.search_volume,country))
       for(let i=0;i<rows.length;i+=30)await env.DB.batch(rows.slice(i,i+30))
       count+=rows.length;calls++
       await settle(env,id,actual)
@@ -213,7 +219,7 @@ export async function keywordRefresh(env:Env,time:number,http:typeof fetch=fetch
       throw new KeywordFailure(language+' '+reason+'. Reconcile before any retry.')
     }
   }
-  return calls?count+' search volumes from '+calls+' US batches':'No new eligible batch or budget'
+  return calls?count+' search volumes from '+calls+' market batches':'No new eligible batch or budget'
 }
 export async function collect(env:Env,provider:string,time:number){
   if(provider==='dataforseo')return keywordRefresh(env,time)

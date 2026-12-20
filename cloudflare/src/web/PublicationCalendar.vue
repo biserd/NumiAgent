@@ -34,24 +34,24 @@ async function video(row:Row){
 }
 </script>
 <template>
-  <p v-if="!weeks.length">The next planning cycle will assemble the first week from reviewed references.</p>
+  <p v-if="!weeks.length">{{ $t("The next planning cycle will assemble the first week from reviewed references.") }}</p>
   <template v-else>
-    <div class="date"><label>Week of <select v-model="week" :disabled="!!progress"><option v-for="w in weeks" :key="w">{{w}}</option></select></label>
-      <span>{{list.length}} of 9 prepared · {{list.filter(r=>r.state==='draft').length}} awaiting review</span></div>
-    <p>Times are UTC. Approve each edition before its scheduled time. Articles go live on the next hourly check. Unapproved items expire.</p>
-    <p v-if="list.length<9">More distinct, reviewed source material is needed to fill this week.</p>
+    <div class="date"><label>{{ $t("Week of") }} <select v-model="week" :disabled="!!progress"><option v-for="w in weeks" :key="w">{{w}}</option></select></label>
+      <span>{{list.length}} {{ $t("of 9 prepared ·") }} {{$t(list.filter(r=>r.state==='draft').length)}} {{ $t("awaiting review") }}</span></div>
+    <p>{{ $t("Times are UTC. Approve each edition before its scheduled time. Articles go live on the next hourly check. Unapproved items expire.") }}</p>
+    <p v-if="list.length<9">{{ $t("More distinct, reviewed source material is needed to fill this week.") }}</p>
     <article v-for="row in list" :key="row.id">
       <button class="slot" :disabled="busy||!!progress" :aria-expanded="row.id===selected" @click="row.id===selected?selected='':inspect(row)">
-        <span>{{stamp(row)}} · {{row.kind}}</span><b>{{row.subject}}</b><span>{{row.state}} {{row.id===selected?'−':'+'}}</span>
+        <span>{{stamp(row)}} · {{$t(row.kind)}}</span><b>{{row.subject}}</b><span>{{$t(row.state)}} {{row.id===selected?'−':'+'}}</span>
       </button>
       <div v-if="row.id===selected" class="proof">
-        <p v-if="error" role="alert">{{error}}</p>
+        <p v-if="error" role="alert">{{$t(error)}}</p>
         <template v-if="packet">
           <h2>{{packet.article?.research?.title ?? packet.title}}</h2>
           <template v-if="packet.article">
             <p>{{packet.article.research?.summary ?? packet.article.description}}</p>
             <GuideStudy v-if="packet.article.research" :guide="packet.article.research" preview references/>
-            <p v-else>Research brief only. Approval opens when the full article, citations, internal links and photograph pass the checks.</p>
+            <p v-else>{{ $t("Research brief only. Approval opens when the full article, citations, internal links and photograph pass the checks.") }}</p>
             <h3>{{packet.article.question}}</h3><p>{{packet.article.method}}</p>
             <div v-for="s in packet.article.sections" :key="s.label">
               <h3>{{s.label}}</h3><div class="pair"><div v-for="(text,i) in [s.left,s.right]" :key="i"><b>{{packet.sources[i].keyword}}</b><p>{{text}}</p></div></div>
@@ -60,19 +60,19 @@ async function video(row:Row){
           </template>
           <p v-else-if="packet.body" class="copy">{{packet.body}}</p>
           <template v-if="packet.frames"><ol><li v-for="f in packet.frames" :key="f">{{f}}</li></ol>
-            <button :disabled="!!progress" @click="video(row)">{{progress?'Recording '+progress+'%':'Export vertical video'}}</button>
-            <p>Keep this tab visible for 30 seconds. Share the file manually after approval.</p></template>
-          <p v-if="row.kind==='newsletter'">For confirmed {{packet.interest}} and mixed-interest readers after the welcome series. {{mail?'Approval authorizes delivery through Resend.':'Mail is off.'}}</p>
-          <p v-if="row.kind==='social'">{{social?'Approval schedules this post to the connected channel.':'Ready for manual posting after approval. No social account is connected.'}}</p>
-          <h3>Check the sources</h3>
-          <div v-for="g in packet.sources" :key="g.path"><a :href="g.path" target="_blank" rel="noopener">{{g.title}}</a>
-            <ul><li v-for="s in g.sources" :key="s.url"><a :href="s.url" target="_blank" rel="noopener noreferrer">{{s.name}} ↗</a></li></ul></div>
+            <button :disabled="!!progress" @click="video(row)">{{$t(progress?'Recording '+progress+'%':'Export vertical video')}}</button>
+            <p>{{ $t("Keep this tab visible for 30 seconds. Share the file manually after approval.") }}</p></template>
+          <p v-if="row.kind==='newsletter'">{{ $t("For confirmed") }} {{packet.interest}} {{ $t("and mixed-interest readers after the welcome series.") }} {{$t(mail?'Approval authorizes delivery through Resend.':'Mail is off.')}}</p>
+          <p v-if="row.kind==='social'">{{$t(social?'Approval schedules this post to the connected channel.':'Ready for manual posting after approval. No social account is connected.')}}</p>
+          <h3>{{ $t("Check the sources") }}</h3>
+          <div v-for="g in packet.sources" :key="g.path"><a :href="$local(g.path)" target="_blank" rel="noopener">{{g.title}}</a>
+            <ul><li v-for="s in g.sources" :key="s.url"><a :href="$local(s.url)" target="_blank" rel="noopener noreferrer">{{s.name}} ↗</a></li></ul></div>
           <p v-if="row.reason">{{row.reason}}</p>
           <template v-if="row.state==='draft'&&(!packet.article||packet.article.research)">
-            <label><input type="checkbox" v-model="checked"> I checked this copy, its claims and sources.<span v-if="packet.article"> I verified the photo, rights and related pages.</span></label>
-            <button class="approve" :disabled="busy||!checked" @click="decide(row,true)">Approve {{row.kind}} for {{stamp(row)}} UTC</button>
+            <label><input type="checkbox" v-model="checked"> {{ $t("I checked this copy, its claims and sources.") }}<span v-if="packet.article"> {{ $t("I verified the photo, rights and related pages.") }}</span></label>
+            <button class="approve" :disabled="busy||!checked" @click="decide(row,true)">{{ $t("Approve") }} {{$t(row.kind)}} {{ $t("for") }} {{stamp(row)}} {{ $t("UTC") }}</button>
           </template>
-          <button v-if="['approved','published','ready'].includes(String(row.state))" :disabled="busy" @click="decide(row,false)">{{row.state==='published'?'Unpublish article':'Withdraw approval'}}</button>
+          <button v-if="['approved','published','ready'].includes(String(row.state))" :disabled="busy" @click="decide(row,false)">{{$t(row.state==='published'?'Unpublish article':'Withdraw approval')}}</button>
         </template>
       </div>
     </article>

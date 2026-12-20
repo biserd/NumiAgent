@@ -5,9 +5,9 @@ defineProps<{available:boolean;home?:boolean}>()
 
 <template>
   <div class="hero-actions">
-    <a v-if="available" class="button gold" :href="appStoreUrl" data-marketing-event="app_store_click">Download on the App Store</a>
-    <a v-else class="button gold" :href="home?'#launch':'/#launch'">Notify me at launch</a>
-    <a href="/scan" class="text-link">Try a free scan <span aria-hidden="true">↗</span></a>
-    <a v-if="home" href="/app" class="text-link" data-marketing-event="web_catalog_click">Open web catalog</a>
+    <a v-if="available" class="button gold" :href="$local(appStoreUrl)" data-marketing-event="app_store_click">{{ $t("Download on the App Store") }}</a>
+    <a v-else class="button gold" :href="$local(home?'#launch':'/#launch')">{{ $t("Notify me at launch") }}</a>
+    <a :href="$local('/scan')" class="text-link">{{ $t("Try a free scan") }} <span aria-hidden="true">↗</span></a>
+    <a v-if="home" :href="$local('/app')" class="text-link" data-marketing-event="web_catalog_click">{{ $t("Open web catalog") }}</a>
   </div>
 </template>

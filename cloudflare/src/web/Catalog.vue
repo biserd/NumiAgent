@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import {getCurrentInstance as vueInstance} from 'vue'
+const translate=vueInstance()!.appContext.config.globalProperties.$t
 import { onMounted, ref } from 'vue'
 import { cleanItem, emptyItem, message, photoURL, preparePhoto, request } from './api'
 import type { Candidate, Folder, Link, Photo, RecordForm, ScanReview, Specimen } from './api'
@@ -121,7 +123,7 @@ async function save(){
   await load();notice.value='Specimen saved.'
 }
 async function remove(){
-  if(!active.value || !confirm('Delete this physical specimen and its sale records?')) return
+  if(!active.value || !confirm(translate('Delete this physical specimen and its sale records?'))) return
   await request('/items/'+active.value,'DELETE')
   active.value=null;await load()
 }
@@ -149,7 +151,7 @@ async function lookupRate(){
   if(specimen!==active.value || query!==rateQuery().toString()) return
   rate.value={currency:result.currency,rate:result.rate,date:result.date,source:result.source}
   ecbContext.value=query
-  notice.value='ECB reference rate loaded for '+result.date+'.'
+  notice.value=translate('ECB reference rate loaded for')+' '+result.date+'.'
 }
 async function lookupOcre(){
   ocreType.value=null
@@ -256,7 +258,7 @@ async function addFolder(){
   folders.value=await request('/collections');folderName.value='';editingFolder.value=false
 }
 async function removeFolder(){
-  if(!collection.value || !confirm('Delete the selected collection folder? Its specimens will be unfiled.')) return
+  if(!collection.value || !confirm(translate('Delete the selected collection folder? Its specimens will be unfiled.'))) return
   await request('/collections/'+collection.value,'DELETE')
   collection.value='';folders.value=await request('/collections');await load()
 }
@@ -266,7 +268,7 @@ async function bulkEdit(){
   if(active.value && selected.value.includes(active.value)) await open(active.value)
   await load()
   bulkValue.value=''
-  notice.value='Updated '+updated+' specimen'+(updated===1?'':'s')+'.'
+  notice.value=translate('Updated specimens')+' · '+updated
 }
 async function importJson(event:Event) {
   const field=event.target as HTMLInputElement
@@ -285,7 +287,7 @@ async function importJson(event:Event) {
         saved+=chunk.length
       }
     } catch(e){throw new Error(saved+' imported. '+message(e))}
-    await load();notice.value=saved+' specimens imported.'
+    await load();notice.value=saved+' '+translate('specimens imported.')
   })
 }
 async function importNumisGraph(event:Event) {
@@ -311,177 +313,177 @@ async function importNumisGraph(event:Event) {
     }
     await load()
     const noun=counts.imported===1?'specimen':'specimens'
-    notice.value=counts.imported+' '+noun+' imported · '+counts.skipped+' already present · '+counts.legacyPhotoLinks+' photo references to reconcile'
+    notice.value=counts.imported+' '+translate(noun)+' '+translate('imported ·')+' '+counts.skipped+' '+translate('already present ·')+' '+counts.legacyPhotoLinks+' '+translate('photo references to reconcile')
   })
 }
 </script>
 <template>
-  <div class="section-heading"><div><h1>My collection</h1><p>Coins, banknotes, and the records that go with them.</p></div><button class="primary" @click="create">Add specimen</button></div>
-  <p role="alert" class="error" v-if="error">{{error}}</p><p role="status" v-if="notice">{{notice}}</p>
+  <div class="section-heading"><div><h1>{{ $t("My collection") }}</h1><p>{{ $t("Coins, banknotes, and the records that go with them.") }}</p></div><button class="primary" @click="create">{{ $t("Add specimen") }}</button></div>
+  <p role="alert" class="error" v-if="error">{{$t(error)}}</p><p role="status" v-if="notice">{{$t(notice)}}</p>
   <section v-if="active" class="panel">
-    <div class="section-heading"><h2>{{active==='new'?'New specimen':detail?.title}}</h2><button @click="active=null">Close specimen</button></div>
+    <div class="section-heading"><h2>{{active==='new'?'New specimen':detail?.title}}</h2><button @click="active=null">{{ $t("Close specimen") }}</button></div>
     <div v-if="form.photos?.length" class="photo-grid specimen-images"><figure v-for="link in form.photos" :key="link.photoId+link.side">
       <PhotoViewer :src="photoURL(link.photoId)" :label="link.side+' photo'"><PrivatePhoto :id="link.photoId" :description="link.side" :crop="link.crop"/></PhotoViewer>
-      <figcaption>{{link.side}}</figcaption></figure></div>
+      <figcaption>{{$t(link.side)}}</figcaption></figure></div>
     <OpinionCard v-if="detail && (detail.photos?.length || detail.photo)" :key="detail.id" :piece="detail" :valuation="estimate"/>
     <label v-if="detail && (detail.photos?.length ?? 0)<12">
-      {{addingPhoto ? 'Adding photo…' : detail.photos?.length===1 ? 'Add the other side' : 'Add a photo'}}
+      {{$t(addingPhoto ? 'Adding photo…' : detail.photos?.length===1 ? 'Add the other side' : 'Add a photo')}}
       <input type="file" accept="image/*,.heic,.heif" :disabled="addingPhoto || photosChanged" @change="addPhoto">
     </label>
     <details v-if="active!=='new'" @toggle="($event.target as HTMLDetailsElement).open && action(async()=>{uploadBatches=await request('/imports')})">
-      <summary>Link an imported photo</summary>
+      <summary>{{ $t("Link an imported photo") }}</summary>
       <div class="form-grid">
-        <label>Photo import batch<select v-model="uploadBatch" @change="action(chooseBatch)"><option value="">Select a batch</option><option v-for="batch in uploadBatches" :key="batch.id" :value="batch.id">{{batch.label}}</option></select></label>
-        <label>Imported photo<select v-model="attachPhoto"><option value="">Select a photo</option><option v-for="(photo,index) in uploadPhotos" :key="photo.id" :value="photo.id">{{photo.candidates[0]?.title || 'Photo '+(index+1)}}</option></select></label>
-        <label>Side<select v-model="attachSide"><option value="obverse">Obverse</option><option value="reverse">Reverse</option><option value="overview">Overview</option></select></label>
+        <label>{{ $t("Photo import batch") }}<select v-model="uploadBatch" @change="action(chooseBatch)"><option value="">{{ $t("Select a batch") }}</option><option v-for="batch in uploadBatches" :key="batch.id" :value="batch.id">{{batch.label}}</option></select></label>
+        <label>{{ $t("Imported photo") }}<select v-model="attachPhoto"><option value="">{{ $t("Select a photo") }}</option><option v-for="(photo,index) in uploadPhotos" :key="photo.id" :value="photo.id">{{photo.candidates[0]?.title || 'Photo '+(index+1)}}</option></select></label>
+        <label>{{ $t("Side") }}<select v-model="attachSide"><option value="obverse">{{ $t("Obverse") }}</option><option value="reverse">{{ $t("Reverse") }}</option><option value="overview">{{ $t("Overview") }}</option></select></label>
       </div>
-      <PhotoViewer v-if="attachPhoto" :src="photoURL(attachPhoto)" label="Selected private photo"><img class="pair-preview" :src="photoURL(attachPhoto)" alt="Selected private photo"></PhotoViewer>
-      <button :disabled="!attachPhoto || (form.photos?.length ?? 0)>=12 || !!form.photos?.some(photo=>photo.photoId===attachPhoto && photo.side===attachSide)" @click="attach">Add photo link</button>
-      <p v-if="photosChanged">Save the specimen to keep these photo links.</p>
+      <PhotoViewer v-if="attachPhoto" :src="photoURL(attachPhoto)" label="Selected private photo"><img class="pair-preview" :src="photoURL(attachPhoto)" :alt="$t('Selected private photo')"></PhotoViewer>
+      <button :disabled="!attachPhoto || (form.photos?.length ?? 0)>=12 || !!form.photos?.some(photo=>photo.photoId===attachPhoto && photo.side===attachSide)" @click="attach">{{ $t("Add photo link") }}</button>
+      <p v-if="photosChanged">{{ $t("Save the specimen to keep these photo links.") }}</p>
     </details>
-    <p v-if="detail?.duplicates?.length">Same catalog reference on {{detail.duplicates.length}} other specimen(s).</p>
-    <p v-if="form.details.referenceUrl"><a :href="String(form.details.referenceUrl)" target="_blank" rel="noopener noreferrer">Open the linked catalog reference ↗</a></p>
+    <p v-if="detail?.duplicates?.length">{{ $t("Same catalog reference on") }} {{detail.duplicates.length}} {{ $t("other specimen(s).") }}</p>
+    <p v-if="form.details.referenceUrl"><a :href="$local(String(form.details.referenceUrl))" target="_blank" rel="noopener noreferrer">{{ $t("Open the linked catalog reference ↗") }}</a></p>
     <details v-if="detail?.photos?.length" :key="detail.id" :open="visualSearching || !!visualSearch || !!visualError">
-      <summary>Improve identification</summary>
-      <button type="button" :disabled="visualSearching || photosChanged" @click="searchCoinPhotos">Check photos and references</button>
-      <p v-if="visualSearching" role="status">Reading photos and checking references…</p>
-      <p v-if="visualError" role="alert">{{visualError}}</p>
+      <summary>{{ $t("Improve identification") }}</summary>
+      <button type="button" :disabled="visualSearching || photosChanged" @click="searchCoinPhotos">{{ $t("Check photos and references") }}</button>
+      <p v-if="visualSearching" role="status">{{ $t("Reading photos and checking references…") }}</p>
+      <p v-if="visualError" role="alert">{{$t(visualError)}}</p>
       <div v-if="visualSearch" aria-live="polite">
-        <button v-for="(candidate,index) in visualSearch.candidates.filter(c=>!form.typeLocked || c.type===form.type)" :key="index" @click="useObservation(candidate)">Review {{candidate.title}}</button>
-        <p v-if="visualSearch.scan?.next">{{visualSearch.scan.next}}</p>
-        <p v-if="Object.values(visualSearch.scan?.providers ?? {}).includes('unavailable')">Some reference sources were unavailable.</p>
-        <ul v-if="visualSearch.scan?.leads.length" aria-label="Possible references">
+        <button v-for="(candidate,index) in visualSearch.candidates.filter(c=>!form.typeLocked || c.type===form.type)" :key="index" @click="useObservation(candidate)">{{ $t("Review") }} {{candidate.title}}</button>
+        <p v-if="visualSearch.scan?.next">{{$t(visualSearch.scan.next)}}</p>
+        <p v-if="Object.values(visualSearch.scan?.providers ?? {}).includes('unavailable')">{{ $t("Some reference sources were unavailable.") }}</p>
+        <ul v-if="visualSearch.scan?.leads.length" :aria-label="$t('Possible references')">
           <li v-for="hit in visualSearch.scan.leads" :key="hit.source">
-            <a :href="hit.source" target="_blank" rel="noopener noreferrer">{{hit.label}}</a>
+            <a :href="$local(hit.source)" target="_blank" rel="noopener noreferrer">{{hit.label}}</a>
             <span v-if="hit.attribution"> · {{hit.attribution}}</span>
             <div v-if="hit.obverse">{{hit.obverse}}</div><div v-if="hit.reverse">{{hit.reverse}}</div>
             <p v-if="hit.excerpt">{{hit.excerpt}}</p>
-            <small v-if="hit.conflicts?.length">{{hit.conflicts.join('. ')}}</small>
+            <small v-if="hit.conflicts?.length">{{$t(hit.conflicts.join('. '))}}</small>
           </li>
         </ul>
       </div>
     </details>
-    <details v-if="form.type==='coin'"><summary>Look up a Roman coin type in OCRE</summary>
+    <details v-if="form.type==='coin'"><summary>{{ $t("Look up a Roman coin type in OCRE") }}</summary>
       <form class="inline" @submit.prevent="action(lookupOcre)">
-        <label>OCRE identifier or record URL<input v-model.trim="ocreId" maxlength="180" required placeholder="ric.1(2).aug.208"></label>
-        <button>Look up type</button>
+        <label>{{ $t("OCRE identifier or record URL") }}<input v-model.trim="ocreId" maxlength="180" required :placeholder="$t('ric.1(2).aug.208')"></label>
+        <button>{{ $t("Look up type") }}</button>
       </form>
       <div v-if="ocreType">
-        <p><a :href="ocreType.source" target="_blank" rel="noopener noreferrer">{{ocreType.label}} ↗</a></p>
-        <p v-if="ocreType.obverse.legend">Obverse legend {{ocreType.obverse.legend}}</p>
-        <p v-if="ocreType.reverse.legend">Reverse legend {{ocreType.reverse.legend}}</p>
+        <p><a :href="$local(ocreType.source)" target="_blank" rel="noopener noreferrer">{{ocreType.label}} ↗</a></p>
+        <p v-if="ocreType.obverse.legend">{{ $t("Obverse legend") }} {{ocreType.obverse.legend}}</p>
+        <p v-if="ocreType.reverse.legend">{{ $t("Reverse legend") }} {{ocreType.reverse.legend}}</p>
         <small>{{ocreType.attribution}} · {{ocreType.license}}</small>
-        <button type="button" @click="useOcre">Attach this reference</button>
+        <button type="button" @click="useOcre">{{ $t("Attach this reference") }}</button>
       </div>
     </details>
-    <form @submit.prevent="action(save)"><ItemFields v-model="form" :folders="folders"/><div class="actions"><button class="primary">Save specimen</button><button v-if="active!=='new'" type="button" @click="action(remove)">Delete specimen</button></div></form>
+    <form @submit.prevent="action(save)"><ItemFields v-model="form" :folders="folders"/><div class="actions"><button class="primary">{{ $t("Save specimen") }}</button><button v-if="active!=='new'" type="button" @click="action(remove)">{{ $t("Delete specimen") }}</button></div></form>
     <div v-if="active!=='new'" class="valuation">
-      <h2>Auction valuation</h2>
-      <form class="inline" @submit.prevent="action(refreshValue)"><label>Currency<input v-model.trim="valCurrency" maxlength="3" pattern="[A-Z]{3}" required></label><button>Refresh valuation</button></form>
+      <h2>{{ $t("Auction valuation") }}</h2>
+      <form class="inline" @submit.prevent="action(refreshValue)"><label>{{ $t("Currency") }}<input v-model.trim="valCurrency" maxlength="3" pattern="[A-Z]{3}" required></label><button>{{ $t("Refresh valuation") }}</button></form>
       <p v-if="estimate?.range" class="value">{{price(estimate.range.low,estimate.currency)}} – {{price(estimate.range.high,estimate.currency)}}</p>
-      <p v-if="estimate?.range">Median {{price(estimate.range.median,estimate.currency)}} across {{estimate.used.length}} comparable lots.</p>
-      <p v-else-if="estimate" class="status">Insufficient market evidence</p>
-      <p v-if="detail && !detail.grade.trim() && estimate?.evidence.length">Save the specimen’s grade to compare sales in the same condition.</p>
-      <p v-if="estimate">As of {{estimate.asOf}}. A range requires three strong, recent matches on a comparable grade and premium basis. Conversions use recorded rates.</p>
+      <p v-if="estimate?.range">{{ $t("Median") }} {{price(estimate.range.median,estimate.currency)}} {{ $t("across") }} {{estimate.used.length}} {{ $t("comparable lots.") }}</p>
+      <p v-else-if="estimate" class="status">{{ $t("Insufficient market evidence") }}</p>
+      <p v-if="detail && !detail.grade.trim() && estimate?.evidence.length">{{ $t("Save the specimen’s grade to compare sales in the same condition.") }}</p>
+      <p v-if="estimate">{{ $t("As of") }} {{estimate.asOf}}{{ $t(". A range requires three strong, recent matches on a comparable grade and premium basis. Conversions use recorded rates.") }}</p>
       <PriceGuide v-if="detail" :key="detail.id" :specimen="detail" :currency="estimate?.currency ?? 'USD'"/>
-      <details :key="active" @toggle="toggleSales"><summary>Research comparable sales</summary>
+      <details :key="active" @toggle="toggleSales"><summary>{{ $t("Research comparable sales") }}</summary>
         <NumistaSales v-if="salesVisible && detail" :specimen="detail"/>
-        <p>Check the original lot and condition before adding sale evidence.</p>
-        <a v-if="detail" :href="'https://www.ebay.com/sch/i.html?LH_Sold=1&amp;LH_Complete=1&amp;_nkw='+encodeURIComponent([detail.title,detail.year,detail.grade].filter(Boolean).join(' '))" target="_blank" rel="noreferrer">Compare sold listings on eBay ↗</a>
-        <p v-if="saleResearch?.status==='unavailable'">The additional auction feed is unavailable.</p>
-        <p v-else-if="saleResearch?.status==='reference_required'">Save a catalog reference to search the additional auction feed.</p>
-        <p v-else-if="saleResearch?.status==='no_matches'">The additional auction feed returned no exact-reference sales.</p>
+        <p>{{ $t("Check the original lot and condition before adding sale evidence.") }}</p>
+        <a v-if="detail" :href="$local('https://www.ebay.com/sch/i.html?LH_Sold=1&amp;LH_Complete=1&amp;_nkw='+encodeURIComponent([detail.title,detail.year,detail.grade].filter(Boolean).join(' ')))" target="_blank" rel="noreferrer">{{ $t("Compare sold listings on eBay ↗") }}</a>
+        <p v-if="saleResearch?.status==='unavailable'">{{ $t("The additional auction feed is unavailable.") }}</p>
+        <p v-else-if="saleResearch?.status==='reference_required'">{{ $t("Save a catalog reference to search the additional auction feed.") }}</p>
+        <p v-else-if="saleResearch?.status==='no_matches'">{{ $t("The additional auction feed returned no exact-reference sales.") }}</p>
         <ul v-if="saleResearch?.results.length" class="record-list">
           <li v-for="entry in saleResearch.results" :key="entry.url">
-            <a :href="entry.url" target="_blank" rel="noopener noreferrer">{{entry.house}} · {{entry.auction}} · Lot {{entry.lot}} ↗</a>
-            <span>{{entry.date}} · {{price(entry.amount,entry.currency)}} · {{entry.basis==='hammer'?'Hammer':'With premium'}}</span>
-            <button type="button" @click="reviewSale(entry)">Review this sale</button>
+            <a :href="$local(entry.url)" target="_blank" rel="noopener noreferrer">{{entry.house}} · {{entry.auction}} {{ $t("· Lot") }} {{entry.lot}} ↗</a>
+            <span>{{entry.date}} · {{price(entry.amount,entry.currency)}} · {{$t(entry.basis==='hammer'?'Hammer':'With premium')}}</span>
+            <button type="button" @click="reviewSale(entry)">{{ $t("Review this sale") }}</button>
           </li>
         </ul>
       </details>
       <ul class="record-list">
         <li v-for="entry in estimate?.evidence ?? []" :key="entry.id">
-          <a :href="entry.url" target="_blank" rel="noopener noreferrer">{{entry.house}} · {{entry.auction}} · Lot {{entry.lot}} ↗</a>
-          <span>{{entry.date}} · {{price(entry.amount,entry.currency)}} · {{entry.basis==='hammer'?'Hammer':'With premium'}}{{entry.premium==null?'':' · '+entry.premium+'% premium'}}</span>
-          <small>Collector-attested · {{entry.match}} match · {{estimate?.used.includes(entry.id)?'Eligible evidence':'Excluded from range'}}</small>
+          <a :href="$local(entry.url)" target="_blank" rel="noopener noreferrer">{{entry.house}} · {{entry.auction}} {{ $t("· Lot") }} {{entry.lot}} ↗</a>
+          <span>{{entry.date}} · {{price(entry.amount,entry.currency)}} · {{$t(entry.basis==='hammer'?'Hammer':'With premium')}}{{$t(entry.premium==null?'':' · '+entry.premium+'% premium')}}</span>
+          <small>{{ $t("Collector-attested ·") }} {{$t(entry.match)}} {{ $t("match ·") }} {{$t(estimate?.used.includes(entry.id)?'Eligible evidence':'Excluded from range')}}</small>
           <template v-for="normalized in estimate?.normalized.filter(v=>v.id===entry.id && v.fx) ?? []" :key="normalized.id">
-            <small>{{price(normalized.amount,normalized.currency)}} including premium · Rate {{normalized.fx?.rate}} on {{normalized.fx?.date}}</small>
-            <a :href="normalized.fx?.source" target="_blank" rel="noopener noreferrer">Exchange-rate source ↗</a>
+            <small>{{price(normalized.amount,normalized.currency)}} {{ $t("including premium · Rate") }} {{normalized.fx?.rate}} {{ $t("on") }} {{normalized.fx?.date}}</small>
+            <a :href="normalized.fx?.source" target="_blank" rel="noopener noreferrer">{{ $t("Exchange-rate source ↗") }}</a>
           </template>
         </li>
       </ul>
-      <details ref="saleForm"><summary>Record a realized sale</summary>
+      <details ref="saleForm"><summary>{{ $t("Record a realized sale") }}</summary>
         <form @submit.prevent="action(recordSale)">
           <div class="form-grid">
-            <label>Original lot URL<input type="url" required v-model="sale.url"></label>
-            <label>Auction house<input required v-model="sale.house"></label>
-            <label>Auction ID<input required v-model="sale.auction"></label>
-            <label>Lot number<input required v-model="sale.lot"></label>
-            <label>Sale date<input type="date" required v-model="sale.date"></label>
-            <label>Currency<input minlength="3" maxlength="3" pattern="[A-Z]{3}" required v-model.trim="sale.currency"></label>
-            <label>Realized price<input type="number" required min=".01" step=".01" v-model.number="sale.amount"></label>
-            <label>Price basis<select v-model="sale.basis"><option value="hammer">Hammer</option><option value="with_premium">With buyer’s premium</option></select></label>
-            <label>Buyer’s premium (%)<input type="number" min="0" max="100" step=".01" :value="sale.premium" @input="sale.premium=Number.isNaN(($event.target as HTMLInputElement).valueAsNumber) ? undefined : ($event.target as HTMLInputElement).valueAsNumber"></label>
-            <label>Grade<input v-model="sale.grade"></label>
-            <label>Match<select v-model="sale.match"><option value="strong">Strong</option><option value="possible">Possible</option></select></label>
+            <label>{{ $t("Original lot URL") }}<input type="url" required v-model="sale.url"></label>
+            <label>{{ $t("Auction house") }}<input required v-model="sale.house"></label>
+            <label>{{ $t("Auction ID") }}<input required v-model="sale.auction"></label>
+            <label>{{ $t("Lot number") }}<input required v-model="sale.lot"></label>
+            <label>{{ $t("Sale date") }}<input type="date" required v-model="sale.date"></label>
+            <label>{{ $t("Currency") }}<input minlength="3" maxlength="3" pattern="[A-Z]{3}" required v-model.trim="sale.currency"></label>
+            <label>{{ $t("Realized price") }}<input type="number" required min=".01" step=".01" v-model.number="sale.amount"></label>
+            <label>{{ $t("Price basis") }}<select v-model="sale.basis"><option value="hammer">{{ $t("Hammer") }}</option><option value="with_premium">{{ $t("With buyer’s premium") }}</option></select></label>
+            <label>{{ $t("Buyer’s premium (%)") }}<input type="number" min="0" max="100" step=".01" :value="sale.premium" @input="sale.premium=Number.isNaN(($event.target as HTMLInputElement).valueAsNumber) ? undefined : ($event.target as HTMLInputElement).valueAsNumber"></label>
+            <label>{{ $t("Grade") }}<input v-model="sale.grade"></label>
+            <label>{{ $t("Match") }}<select v-model="sale.match"><option value="strong">{{ $t("Strong") }}</option><option value="possible">{{ $t("Possible") }}</option></select></label>
           </div>
-          <label class="check"><input v-model="useRate" type="checkbox">Record an exchange rate for this sale</label>
+          <label class="check"><input v-model="useRate" type="checkbox">{{ $t("Record an exchange rate for this sale") }}</label>
           <div v-if="useRate" class="form-grid">
-            <label>Target currency<input v-model.trim="rate.currency" maxlength="3" pattern="[A-Z]{3}" required></label>
-            <label>Target units per source unit<input v-model.number="rate.rate" type="number" min="0.000001" step="any" required></label>
-            <label>Rate date<input v-model="rate.date" type="date" required></label>
-            <label>Rate source URL<input v-model="rate.source" type="url" required></label>
-            <button type="button" :disabled="!sale.date || sale.currency.length!==3 || rate.currency.length!==3" @click="action(lookupRate)">Look up ECB reference rate</button>
+            <label>{{ $t("Target currency") }}<input v-model.trim="rate.currency" maxlength="3" pattern="[A-Z]{3}" required></label>
+            <label>{{ $t("Target units per source unit") }}<input v-model.number="rate.rate" type="number" min="0.000001" step="any" required></label>
+            <label>{{ $t("Rate date") }}<input v-model="rate.date" type="date" required></label>
+            <label>{{ $t("Rate source URL") }}<input v-model="rate.source" type="url" required></label>
+            <button type="button" :disabled="!sale.date || sale.currency.length!==3 || rate.currency.length!==3" @click="action(lookupRate)">{{ $t("Look up ECB reference rate") }}</button>
           </div>
-          <label class="check"><input v-model="sale.sourceChecked" required type="checkbox">I checked the lot source and confirmed the realized price.</label>
-          <button class="primary">Add sale evidence</button>
+          <label class="check"><input v-model="sale.sourceChecked" required type="checkbox">{{ $t("I checked the lot source and confirmed the realized price.") }}</label>
+          <button class="primary">{{ $t("Add sale evidence") }}</button>
         </form>
       </details>
-      <details><summary>Import verified sale records</summary>
-        <p>Upload a JSON array of up to 30 sales. Follow the Sale schema, then confirm the realized price on each original lot page.</p>
-        <p><a href="/openapi.json">OpenAPI sale schema</a></p>
-        <label>Sale evidence JSON<input type="file" accept=".json,application/json" @change="previewSales"></label>
+      <details><summary>{{ $t("Import verified sale records") }}</summary>
+        <p>{{ $t("Upload a JSON array of up to 30 sales. Follow the Sale schema, then confirm the realized price on each original lot page.") }}</p>
+        <p><a :href="$local('/openapi.json')">{{ $t("OpenAPI sale schema") }}</a></p>
+        <label>{{ $t("Sale evidence JSON") }}<input type="file" accept=".json,application/json" @change="previewSales"></label>
         <template v-if="saleImport.length">
-          <p>{{saleImport.length}} records ready to import.</p>
+          <p>{{saleImport.length}} {{ $t("records ready to import.") }}</p>
           <ul class="record-list"><li v-for="(row,index) in saleImport" :key="index">
-            <a :href="row.url" target="_blank" rel="noopener noreferrer">Open lot {{index+1}} ↗</a>
-            <span>{{row.currency || ''}} {{row.amount}}</span>
+            <a :href="$local(row.url)" target="_blank" rel="noopener noreferrer">{{ $t("Open lot") }} {{index+1}} ↗</a>
+            <span>{{$t(row.currency || '')}} {{row.amount}}</span>
           </li></ul>
-          <label class="check"><input type="checkbox" v-model="attestImport">I checked the original lot sources and realized prices.</label>
-          <button type="button" :disabled="!attestImport" @click="action(importSales)">Import sale evidence</button>
+          <label class="check"><input type="checkbox" v-model="attestImport">{{ $t("I checked the original lot sources and realized prices.") }}</label>
+          <button type="button" :disabled="!attestImport" @click="action(importSales)">{{ $t("Import sale evidence") }}</button>
         </template>
       </details>
     </div>
   </section>
   <form class="panel filters" @submit.prevent="action(()=>load())">
-    <label>Search specimens<input type="search" v-model="query" placeholder="Title, ruler, reference…"></label>
-    <label>Type<select v-model="type" @change="action(()=>load())"><option value="">All types</option><option value="coin">Coins</option><option value="banknote">Banknotes</option></select></label>
-    <label>Collection<select v-model="collection" @change="action(()=>load())"><option value="">All collections</option><option v-for="f in folders" :value="f.id" :key="f.id">{{f.name}}</option></select></label>
-    <label>Sort<select v-model="sort" @change="action(()=>load())"><option value="recent">Newest</option><option value="title">Title</option></select></label>
-    <button class="primary">Search</button><button type="button" @click="layout=layout==='grid'?'list':'grid'">{{layout==='grid'?'List view':'Grid view'}}</button>
+    <label>{{ $t("Search specimens") }}<input type="search" v-model="query" :placeholder="$t('Title, ruler, reference…')"></label>
+    <label>{{ $t("Type") }}<select v-model="type" @change="action(()=>load())"><option value="">{{ $t("All types") }}</option><option value="coin">{{ $t("Coins") }}</option><option value="banknote">{{ $t("Banknotes") }}</option></select></label>
+    <label>{{ $t("Collection") }}<select v-model="collection" @change="action(()=>load())"><option value="">{{ $t("All collections") }}</option><option v-for="f in folders" :value="f.id" :key="f.id">{{f.name}}</option></select></label>
+    <label>{{ $t("Sort") }}<select v-model="sort" @change="action(()=>load())"><option value="recent">{{ $t("Newest") }}</option><option value="title">{{ $t("Title") }}</option></select></label>
+    <button class="primary">{{ $t("Search") }}</button><button type="button" @click="layout=layout==='grid'?'list':'grid'">{{$t(layout==='grid'?'List view':'Grid view')}}</button>
   </form>
-  <details class="panel"><summary>Collection folders, import, and export</summary>
-    <form class="inline" @submit.prevent="action(addFolder)"><label>Folder name<input v-model="folderName" required></label><button>{{editingFolder?'Save folder name':'Create folder'}}</button>
-      <button v-if="collection" type="button" @click="editingFolder=true;folderName=folders.find(f=>f.id===collection)?.name || ''">Rename selected folder</button>
-      <button v-if="collection" type="button" @click="action(removeFolder)">Delete selected folder</button>
+  <details class="panel"><summary>{{ $t("Collection folders, import, and export") }}</summary>
+    <form class="inline" @submit.prevent="action(addFolder)"><label>{{ $t("Folder name") }}<input v-model="folderName" required></label><button>{{$t(editingFolder?'Save folder name':'Create folder')}}</button>
+      <button v-if="collection" type="button" @click="editingFolder=true;folderName=folders.find(f=>f.id===collection)?.name || ''">{{ $t("Rename selected folder") }}</button>
+      <button v-if="collection" type="button" @click="action(removeFolder)">{{ $t("Delete selected folder") }}</button>
     </form>
-    <label>Import specimen JSON<input type="file" accept=".json,application/json" @change="importJson"></label>
-    <details><summary>Transfer an existing portfolio</summary><label>Import portfolio JSON<input type="file" accept=".json,application/json" @change="importNumisGraph"></label></details>
-    <a href="/api/v1/items/export.csv" download>Download collection CSV</a>
-    <a href="/api/v1/items/insurance.csv" download>Download insurance inventory CSV</a>
+    <label>{{ $t("Import specimen JSON") }}<input type="file" accept=".json,application/json" @change="importJson"></label>
+    <details><summary>{{ $t("Transfer an existing portfolio") }}</summary><label>{{ $t("Import portfolio JSON") }}<input type="file" accept=".json,application/json" @change="importNumisGraph"></label></details>
+    <a :href="$local('/api/v1/items/export.csv')" download>{{ $t("Download collection CSV") }}</a>
+    <a :href="$local('/api/v1/items/insurance.csv')" download>{{ $t("Download insurance inventory CSV") }}</a>
   </details>
   <form v-if="selected.length" class="panel inline" @submit.prevent="action(bulkEdit)">
-    <label>Field to edit<select v-model="bulkField" @change="bulkValue=''"><option v-for="[field,label] in bulkFields" :key="field" :value="field">{{label}}</option></select></label>
-    <label v-if="bulkField==='collection_id'">Destination folder<select v-model="bulkValue"><option value="">Unfiled</option><option v-for="folder in folders" :key="folder.id" :value="folder.id">{{folder.name}}</option></select></label>
-    <label v-else>New value (blank clears the field)<input v-model="bulkValue" maxlength="180"></label>
-    <button>Apply to {{selected.length}} selected</button>
+    <label>{{ $t("Field to edit") }}<select v-model="bulkField" @change="bulkValue=''"><option v-for="[field,label] in bulkFields" :key="field" :value="field">{{$t(label)}}</option></select></label>
+    <label v-if="bulkField==='collection_id'">{{ $t("Destination folder") }}<select v-model="bulkValue"><option value="">{{ $t("Unfiled") }}</option><option v-for="folder in folders" :key="folder.id" :value="folder.id">{{folder.name}}</option></select></label>
+    <label v-else>{{ $t("New value (blank clears the field)") }}<input v-model="bulkValue" maxlength="180"></label>
+    <button>{{ $t("Apply to") }} {{selected.length}} {{ $t("selected") }}</button>
   </form>
-  <p v-if="!rows.length" class="empty">No specimens match this view.</p>
+  <p v-if="!rows.length" class="empty">{{ $t("No specimens match this view.") }}</p>
   <div :class="['collection-results',layout]">
     <article v-for="row in rows" :key="row.id" class="photo-card">
       <SpecimenTile :item="row" @open="action(()=>open(row.id))"/>
-      <label class="check"><input v-model="selected" type="checkbox" :value="row.id" :disabled="selected.length>=50 && !selected.includes(row.id)">Select {{row.title}}</label>
+      <label class="check"><input v-model="selected" type="checkbox" :value="row.id" :disabled="selected.length>=50 && !selected.includes(row.id)">{{ $t("Select") }} {{row.title}}</label>
     </article>
   </div>
-  <button v-if="next!==null" @click="action(()=>load(next!))">Load more specimens</button>
+  <button v-if="next!==null" @click="action(()=>load(next!))">{{ $t("Load more specimens") }}</button>
 </template>

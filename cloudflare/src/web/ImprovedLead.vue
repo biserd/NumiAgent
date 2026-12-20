@@ -5,9 +5,9 @@ defineProps<{revision:Revision}>()
 </script>
 <template>
   <section class="first-check">
-    <h2>{{revision.heading}}</h2>
-    <p>{{revision.body}}</p>
-    <a href="/scan" class="button primary">{{revision.action}}</a>
+    <h2>{{$t(revision.heading)}}</h2>
+    <p>{{$t(revision.body)}}</p>
+    <a :href="$local('/scan')" class="button primary">{{$t(revision.action)}}</a>
     <GuideStudy v-if="revision.research" :guide="revision.research" references/>
   </section>
 </template>

@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import {getCurrentInstance as vueInstance} from 'vue'
+const translate=vueInstance()!.appContext.config.globalProperties.$t
 import { onMounted, ref } from 'vue'
 import { message, request } from './api'
 const props=defineProps<{mode:'Themes'|'Marketplace';initialQuery:string}>()
@@ -71,7 +73,7 @@ async function save(){
   await load()
 }
 async function remove(){
-  if(!active.value || !confirm('Delete this theme?'))return
+  if(!active.value || !confirm(translate('Delete this theme?')))return
   await request('/themes/'+active.value.id,'DELETE')
   active.value=null;await load()
 }
@@ -91,54 +93,54 @@ onMounted(()=>action(async()=>{
 </script>
 <template>
   <template v-if="mode==='Themes'">
-    <div class="section-heading"><div><h1>Collection themes</h1><p>Choose the pieces you’re collecting and track the gaps.</p></div><button @click="create">Create manually</button></div>
-    <p v-if="error" class="error" role="alert">{{error}}</p><p v-if="note" role="status">{{note}}</p>
+    <div class="section-heading"><div><h1>{{ $t("Collection themes") }}</h1><p>{{ $t("Choose the pieces you’re collecting and track the gaps.") }}</p></div><button @click="create">{{ $t("Create manually") }}</button></div>
+    <p v-if="error" class="error" role="alert">{{$t(error)}}</p><p v-if="note" role="status">{{note}}</p>
     <form class="panel inline" @submit.prevent="action(preview)">
-      <label>Describe your goal<input required maxlength="400" v-model="goal" placeholder="A silver coin from each first-century Roman emperor"></label>
-      <button class="primary" :disabled="busy">Preview checklist</button>
+      <label>{{ $t("Describe your goal") }}<input required maxlength="400" v-model="goal" :placeholder="$t('A silver coin from each first-century Roman emperor')"></label>
+      <button class="primary" :disabled="busy">{{ $t("Preview checklist") }}</button>
     </form>
-    <p>Try first-century Roman emperors or Bank of Canada 1935 banknotes for sourced templates. Other requests can use Workers AI to draft rules for review.</p>
+    <p>{{ $t("Try first-century Roman emperors or Bank of Canada 1935 banknotes for sourced templates. Other requests can use Workers AI to draft rules for review.") }}</p>
     <div class="actions"><button v-for="theme in shells" :key="theme.id" @click="action(()=>open(theme.id))">{{theme.name}}</button></div>
     <form v-if="editing" class="panel" @submit.prevent="action(save)">
-      <h2>Checklist rules</h2><label>Theme name<input v-model="name" required maxlength="100"></label>
-      <fieldset v-for="(rule,index) in rules" :key="index"><legend>Slot {{index+1}}</legend>
-        <div class="form-grid"><label v-for="[key,label] in ruleFields" :key="key">{{label}}<input v-model="rule[key]" :required="key==='label'"></label>
-          <label>Type<select v-model="rule.type"><option :value="undefined">Any</option><option value="coin">Coin</option><option value="banknote">Banknote</option></select></label>
-          <label>Start year (negative for BCE)<input v-model.number="rule.dateFrom" type="number" min="-9999" max="9999"></label>
-          <label>End year (negative for BCE)<input v-model.number="rule.dateTo" type="number" min="-9999" max="9999"></label>
-          <label>Source URL<input v-model="rule.source" type="url"></label></div>
-        <button type="button" @click="rules.splice(index,1)" :disabled="rules.length<2">Remove slot</button>
+      <h2>{{ $t("Checklist rules") }}</h2><label>{{ $t("Theme name") }}<input v-model="name" required maxlength="100"></label>
+      <fieldset v-for="(rule,index) in rules" :key="index"><legend>{{ $t("Slot") }} {{index+1}}</legend>
+        <div class="form-grid"><label v-for="[key,label] in ruleFields" :key="key">{{$t(label)}}<input v-model="rule[key]" :required="key==='label'"></label>
+          <label>{{ $t("Type") }}<select v-model="rule.type"><option :value="undefined">{{ $t("Any") }}</option><option value="coin">{{ $t("Coin") }}</option><option value="banknote">{{ $t("Banknote") }}</option></select></label>
+          <label>{{ $t("Start year (negative for BCE)") }}<input v-model.number="rule.dateFrom" type="number" min="-9999" max="9999"></label>
+          <label>{{ $t("End year (negative for BCE)") }}<input v-model.number="rule.dateTo" type="number" min="-9999" max="9999"></label>
+          <label>{{ $t("Source URL") }}<input v-model="rule.source" type="url"></label></div>
+        <button type="button" @click="rules.splice(index,1)" :disabled="rules.length<2">{{ $t("Remove slot") }}</button>
       </fieldset>
-      <div class="actions"><button type="button" @click="rules.push(blank())" :disabled="rules.length>=100">Add a slot</button><button class="primary" :disabled="busy">Save theme</button><button type="button" @click="editing=false">Cancel editing</button></div>
+      <div class="actions"><button type="button" @click="rules.push(blank())" :disabled="rules.length>=100">{{ $t("Add a slot") }}</button><button class="primary" :disabled="busy">{{ $t("Save theme") }}</button><button type="button" @click="editing=false">{{ $t("Cancel editing") }}</button></div>
     </form>
     <section v-else-if="active" class="panel">
-      <div class="section-heading"><div><h2>{{active.name}}</h2><p>{{active.owned}} of {{active.slots.length}} slots filled · {{active.percent}}%</p></div><div class="actions"><button @click="edit">Edit theme</button><button @click="action(remove)">Delete theme</button></div></div>
-      <progress :value="active.owned" :max="active.slots.length" aria-label="Theme progress"></progress>
-      <p>Missing items are checked for auction lots automatically. Checks pause when you fill a slot.</p>
+      <div class="section-heading"><div><h2>{{active.name}}</h2><p>{{active.owned}} {{ $t("of") }} {{active.slots.length}} {{ $t("slots filled ·") }} {{active.percent}}%</p></div><div class="actions"><button @click="edit">{{ $t("Edit theme") }}</button><button @click="action(remove)">{{ $t("Delete theme") }}</button></div></div>
+      <progress :value="active.owned" :max="active.slots.length" :aria-label="$t('Theme progress')"></progress>
+      <p>{{ $t("Missing items are checked for auction lots automatically. Checks pause when you fill a slot.") }}</p>
       <button v-if="emailAvailable || active.emailNewLots" :disabled="busy" @click="action(toggleChecklistEmail)">{{active.emailNewLots?'Turn off checklist emails':'Email me new lots for this checklist'}}</button>
-      <p v-if="active.missingReferences">{{active.missingReferences}} matching specimens need a catalog reference.</p>
+      <p v-if="active.missingReferences">{{active.missingReferences}} {{ $t("matching specimens need a catalog reference.") }}</p>
       <section v-if="active.priorities.length">
-        <h3>Start with these gaps</h3>
-        <ul class="record-list"><li v-for="(entry,index) in active.priorities" :key="index"><strong>{{entry.label}}</strong><small>{{entry.reason}}</small></li></ul>
+        <h3>{{ $t("Start with these gaps") }}</h3>
+        <ul class="record-list"><li v-for="(entry,index) in active.priorities" :key="index"><strong>{{entry.label}}</strong><small>{{$t(entry.reason)}}</small></li></ul>
       </section>
       <ul class="record-list">
         <li v-for="(slot,index) in [...active.missing,...active.slots.filter(s=>s.owned.length)]" :key="index">
           <strong>{{slot.label}}</strong>
           <span>{{slot.owned.length ? slot.owned.map(item=>item.title).join(', ') :'Missing'}}</span>
-          <small v-if="slot.owned.length>1">{{slot.owned.length}} specimens match this slot</small>
-          <a v-if="slot.source" :href="slot.source" target="_blank" rel="noopener noreferrer">Reference ↗</a>
+          <small v-if="slot.owned.length>1">{{slot.owned.length}} {{ $t("specimens match this slot") }}</small>
+          <a v-if="slot.source" :href="$local(slot.source)" target="_blank" rel="noopener noreferrer">{{ $t("Reference ↗") }}</a>
           <div v-if="!slot.owned.length" class="actions">
-            <button :disabled="busy" @click="emit('search',slot.query)">Search auctions</button>
-            <button v-if="checkFor(slot)?.paused" :disabled="busy" @click="action(()=>saveGap(slot,!!active?.emailNewLots))">Resume auction checks</button>
-            <button v-else-if="gapWatch(slot)" :disabled="busy" @click="action(()=>unwatch(gapWatch(slot)!.id))">Pause this watch</button>
+            <button :disabled="busy" @click="emit('search',slot.query)">{{ $t("Search auctions") }}</button>
+            <button v-if="checkFor(slot)?.paused" :disabled="busy" @click="action(()=>saveGap(slot,!!active?.emailNewLots))">{{ $t("Resume auction checks") }}</button>
+            <button v-else-if="gapWatch(slot)" :disabled="busy" @click="action(()=>unwatch(gapWatch(slot)!.id))">{{ $t("Pause this watch") }}</button>
           </div>
           <template v-if="!slot.owned.length">
-            <small v-if="checkFor(slot)?.paused">Auction checks paused</small>
-            <small v-else-if="active.auctionChecksAvailable===false || checkFor(slot)?.status==='unavailable'">Auction source unavailable. We’ll check again.</small>
-            <small v-else-if="!checkFor(slot)?.checkedAt">Waiting for the first automatic check</small>
-            <template v-else><small>Checked {{new Date(checkFor(slot)!.checkedAt!).toLocaleString()}}</small>
-              <small v-if="!checkFor(slot)?.lots?.length">No matching lots found</small>
-              <a v-for="lot in checkFor(slot)?.lots" :key="lot.url" :href="lot.url" target="_blank" rel="noreferrer">{{lot.title}} · {{lot.label}}</a>
+            <small v-if="checkFor(slot)?.paused">{{ $t("Auction checks paused") }}</small>
+            <small v-else-if="active.auctionChecksAvailable===false || checkFor(slot)?.status==='unavailable'">{{ $t("Auction source unavailable. We’ll check again.") }}</small>
+            <small v-else-if="!checkFor(slot)?.checkedAt">{{ $t("Waiting for the first automatic check") }}</small>
+            <template v-else><small>{{ $t("Checked") }} {{new Date(checkFor(slot)!.checkedAt!).toLocaleString()}}</small>
+              <small v-if="!checkFor(slot)?.lots?.length">{{ $t("No matching lots found") }}</small>
+              <a v-for="lot in checkFor(slot)?.lots" :key="lot.url" :href="$local(lot.url)" target="_blank" rel="noreferrer">{{lot.title}} · {{lot.label}}</a>
             </template>
           </template>
         </li>
@@ -146,34 +148,34 @@ onMounted(()=>action(async()=>{
     </section>
   </template>
   <template v-else>
-    <h1>Marketplace</h1><p>Search approved sources for a type, ruler, or catalog reference.</p>
-    <p v-if="error" class="error" role="alert">{{error}}</p><p v-if="note" role="status">{{note}}</p>
+    <h1>{{ $t("Marketplace") }}</h1><p>{{ $t("Search approved sources for a type, ruler, or catalog reference.") }}</p>
+    <p v-if="error" class="error" role="alert">{{$t(error)}}</p><p v-if="note" role="status">{{note}}</p>
     <section class="panel">
-      <form class="inline" @submit.prevent="action(search)"><label>Auction search<input v-model.trim="query" type="search" required minlength="2" maxlength="180" placeholder="e.g. Trajan silver denarius"></label><button class="primary" :disabled="busy">{{busy?'Searching…':'Search auctions'}}</button></form>
-      <div class="actions"><button :disabled="query.length<2 || busy" @click="action(watch)">Save search</button><label class="check"><input v-model="alert" type="checkbox">Email me when an approved feed reports a new active lot</label></div>
+      <form class="inline" @submit.prevent="action(search)"><label>{{ $t("Auction search") }}<input v-model.trim="query" type="search" required minlength="2" maxlength="180" :placeholder="$t('e.g. Trajan silver denarius')"></label><button class="primary" :disabled="busy">{{$t(busy?'Searching…':'Search auctions')}}</button></form>
+      <div class="actions"><button :disabled="query.length<2 || busy" @click="action(watch)">{{ $t("Save search") }}</button><label class="check"><input v-model="alert" type="checkbox">{{ $t("Email me when an approved feed reports a new active lot") }}</label></div>
     </section>
     <section v-if="seen" class="panel">
-      <h2>Search results</h2>
-      <p v-if="seen.status==='unavailable'" role="status">Marketplace coverage is unavailable.</p>
-      <div class="actions"><a :href="'https://www.ebay.com/sch/i.html?LH_Auction=1&amp;_nkw='+encodeURIComponent(seen.query)" target="_blank" rel="noreferrer">Search eBay auctions ↗</a>
-        <a :href="'https://www.biddr.com/search?s='+encodeURIComponent(seen.query)" target="_blank" rel="noreferrer">Search biddr ↗</a></div>
-      <p v-if="seen.status==='insufficient_verified_coverage'" role="status">No active lots verified by the queried sources. Check any discovery links with the seller.</p>
-      <p>Retrieved {{new Date(seen.retrievedAt).toLocaleString()}}</p>
-      <small v-for="provider in seen.coverage" :key="provider.provider">{{provider.provider}} · {{provider.status}} · {{provider.domains.join(', ')}}<br></small>
+      <h2>{{ $t("Search results") }}</h2>
+      <p v-if="seen.status==='unavailable'" role="status">{{ $t("Marketplace coverage is unavailable.") }}</p>
+      <div class="actions"><a :href="$local('https://www.ebay.com/sch/i.html?LH_Auction=1&amp;_nkw='+encodeURIComponent(seen.query))" target="_blank" rel="noreferrer">{{ $t("Search eBay auctions ↗") }}</a>
+        <a :href="$local('https://www.biddr.com/search?s='+encodeURIComponent(seen.query))" target="_blank" rel="noreferrer">{{ $t("Search biddr ↗") }}</a></div>
+      <p v-if="seen.status==='insufficient_verified_coverage'" role="status">{{ $t("No active lots verified by the queried sources. Check any discovery links with the seller.") }}</p>
+      <p>{{ $t("Retrieved") }} {{new Date(seen.retrievedAt).toLocaleString()}}</p>
+      <small v-for="provider in seen.coverage" :key="provider.provider">{{provider.provider}} · {{$t(provider.status)}} · {{$t(provider.domains.join(', '))}}<br></small>
       <ul class="record-list"><li v-for="entry in seen.results" :key="entry.url">
-        <a :href="entry.url" target="_blank" rel="noopener noreferrer">{{entry.title}} ↗</a><span>{{entry.state==='unknown'?'Status unverified':entry.state}}</span>
-        <small v-if="entry.closesAt">Closes {{new Date(entry.closesAt).toLocaleString()}}</small>
-        <small v-if="entry.verifiedAt">Verified {{new Date(entry.verifiedAt).toLocaleString()}}</small>
-        <small v-if="entry.price">{{entry.price.kind.replace('_',' ')}} · {{entry.price.currency}} {{entry.price.amount}}{{entry.price.premium==null?'':' + '+entry.price.premium+'% premium'}}</small>
+        <a :href="$local(entry.url)" target="_blank" rel="noopener noreferrer">{{entry.title}} ↗</a><span>{{$t(entry.state==='unknown'?'Status unverified':entry.state)}}</span>
+        <small v-if="entry.closesAt">{{ $t("Closes") }} {{new Date(entry.closesAt).toLocaleString()}}</small>
+        <small v-if="entry.verifiedAt">{{ $t("Verified") }} {{new Date(entry.verifiedAt).toLocaleString()}}</small>
+        <small v-if="entry.price">{{$t(entry.price.kind.replace('_',' '))}} · {{entry.price.currency}} {{entry.price.amount}}{{$t(entry.price.premium==null?'':' + '+entry.price.premium+'% premium')}}</small>
         <p v-if="entry.description">{{entry.description}}</p>
       </li></ul>
     </section>
-    <section class="panel"><h2>Saved searches</h2>
-      <p v-if="!watches.length">No saved searches yet.</p>
+    <section class="panel"><h2>{{ $t("Saved searches") }}</h2>
+      <p v-if="!watches.length">{{ $t("No saved searches yet.") }}</p>
       <ul class="record-list"><li v-for="w in watches" :key="w.id"><strong>{{w.query}}</strong>
-        <small v-if="w.theme">{{w.theme}} · {{w.state==='filled'?'Paused · slot filled':w.state==='rule_changed'?'Paused · checklist rule changed':'Still missing'}}</small>
-        <small>{{w.alert?'Email alerts enabled':'Search only'}}{{w.checked?' · Last check '+new Date(w.checked*1000).toLocaleString():''}}</small>
-        <div class="actions"><button @click="query=w.query;action(search)">Run search</button><button @click="action(async()=>{await request('/watchlists/'+w.id,'DELETE');await loadWatches()})">Remove search</button></div>
+        <small v-if="w.theme">{{w.theme}} · {{$t(w.state==='filled'?'Paused · slot filled':w.state==='rule_changed'?'Paused · checklist rule changed':'Still missing')}}</small>
+        <small>{{$t(w.alert?'Email alerts enabled':'Search only')}}{{w.checked?' · Last check '+new Date(w.checked*1000).toLocaleString():''}}</small>
+        <div class="actions"><button @click="query=w.query;action(search)">{{ $t("Run search") }}</button><button @click="action(async()=>{await request('/watchlists/'+w.id,'DELETE');await loadWatches()})">{{ $t("Remove search") }}</button></div>
       </li></ul>
     </section>
   </template>

@@ -22,9 +22,9 @@ export function guideSearch(request:Request,url:URL){
     title:t(p.title),description:t(p.description),url:url.origin+localized(path,lang)
   }))
   const results=searchGuides(guides,q)
-  const heading={en:'Collector guides',es:'Guías para coleccionistas','pt-BR':'Guias para colecionadores'}[lang]
-  const text='# '+heading+' · NumiAgent\n\n'+(results.length?results.map(({guide,score})=>
+  const heading={en:'Search results',es:'Resultados de búsqueda','pt-BR':'Resultados da pesquisa'}[lang]
+  const text='# '+heading+'\n\n'+(results.length?results.map(({guide,score})=>
     '## ['+guide.title+']('+guide.url+')\n\n'+guide.description+'\n\nScore: '+score
-  ).join('\n\n'):'0 results')+'\n'
+  ).join('\n\n'):{en:'No results found.',es:'No se encontraron resultados.','pt-BR':'Nenhum resultado encontrado.'}[lang])+'\n'
   return new Response(request.method==='HEAD'?null:text,{headers:{...headers,'Content-Language':lang}})
 }

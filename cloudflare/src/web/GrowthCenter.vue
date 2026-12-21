@@ -5,7 +5,7 @@ import PublicationCalendar from './PublicationCalendar.vue'
 type Row=Record<string,string|number>
 interface Data {
   autoWeb:boolean;webReleases:Row[];halted:Row[];storeSync:Row[];storeDestinations:Row[];storeMetrics:Row[];storePlan:Row[];pageTests:Row[];priorities:Row[]
-  storeTerms:Row[];storePeers:Row[];storeOverlap:Row[]
+  storeRegional:Row[];storeTerms:Row[];storePeers:Row[];storeOverlap:Row[]
   seo:Row[];related:Row[];calendar:Row[];revisit:Row[];messages:Row[]
   mode:string;policy:{mode:number;paused:number;exploration:number}
   inventory:Row[];leads:Row[];ideas:Row[];reports:Row[];daily:Row[];costs:Row[];jobs:Row[];log:Row[];sources:Row[]
@@ -56,7 +56,7 @@ const config=(pause:boolean)=>load({action:'configure',mode:plan.value,paused:pa
 const sections=computed(()=>{
   const d=data.value!
   const tables:Record<string,[string,Row[]][]>={Overview:[['Web publication',d.webReleases],['Research and validation holds',d.halted],['Daily totals',d.daily],['Acquisition channels',d.channels],['Email delivery',d.delivery],['Resend receipts',d.messages]],
-    'App Store':[['Apple sync',d.storeSync],['Custom pages',d.storeDestinations],['Apple results over 30 days',d.storeMetrics],['Next listing proposals',d.storePlan],['Screenshot experiments',d.pageTests],['Prioritized searches',d.priorities],['Keyword sample',d.storeTerms.slice(0,100)],['Weekly coverage by app',d.storePeers],['Competing apps by shared searches',d.storeOverlap]],
+    'App Store':[['Apple sync',d.storeSync],['Custom pages',d.storeDestinations],['Apple results over 30 days',d.storeMetrics],['Next listing proposals',d.storePlan],['Screenshot experiments',d.pageTests],['Prioritized searches',d.priorities],['Keyword sample',d.storeTerms.slice(0,100)],['Regional App Store searches',d.storeRegional],['Weekly coverage by app',d.storePeers],['Competing apps by shared searches',d.storeOverlap]],
     Opportunities:[['Research backlog',d.competition],['Page checks',d.warnings]],Content:[['Reviewed versions',d.history]],
     Learning:[['Decision history',d.log]],Automation:[['Last 30 days of reservations',d.costs],['Recent jobs',d.jobs],['Provider history',d.sources]]}
   return tables[page.value]??[]

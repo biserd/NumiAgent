@@ -1,4 +1,4 @@
-import {markets,marketCodes,nativeWords,storeIntent,type Market} from './storeMarkets'
+import {markets,nativeWords,storeIntent,type Market} from './storeMarkets'
 export {storeIntent} from './storeMarkets'
 import {all,one,run,type Env} from './core'
 import {dayKey,monday} from '../shared/learning'
@@ -43,35 +43,23 @@ export function storeSamples(kind:string,app:string,items:unknown[],market:Marke
     return [{term:q,rank:r.rank_absolute,volume:d.keyword_info.search_volume,intent:storeIntent(q)}]
   })
 }
-// Include one store-specific peer alongside the same cross-market controls.
-const localPeer={es:'6829004251',mx:'6795180725',br:'6833163279'}
-type Task={market:Market;app:string;kind:string}
-async function tasksForWeek(env:Env,prev:string,regional:boolean):Promise<Task[]>{
-  if(regional){
-    const regions=marketCodes.filter(m=>m!=='us')
-    // Interleave stores so a tight budget cannot be exhausted on a single country.
-    return [own,'1634551626','local','1329237590','6448227169'].flatMap(id=>
-      regions.map(market=>({market,app:id==='local'?localPeer[market]:id,kind:organic})))
-  }
-
+export async function refreshStore(env:Env,time:number,http:typeof fetch=fetch){
+  const policy=await controls(env)
+  if(env.APP_MODE!=='production'||!env.GROWTH_DATAFORSEO_BASIC||!policy||policy.paused||policy.mode<2)return 'Disabled'
+  const week=monday(time)
   // Freeze the peer cohort against the prior completed week. Never extend
   // the current week's paid work list in response to its own results.
+  const prev=dayKey(time-(new Date(time*1000).getUTCDay()+6)%7*86400-7*86400)
   const peers=await all<{id:string}>(env,`SELECT DISTINCT value->>'id' id FROM aso_snapshots,json_each(items)
     WHERE market='us' AND kind='app_competitors' AND app=? AND week=?
     ORDER BY value->>'common' DESC,id LIMIT 16`,own,prev)
   const extra=peers.map(p=>p.id).filter(id=>appId.safeParse(id).success&&!Object.hasOwn(apps,id)).slice(0,11)
   const tasks=[[own,organic],[own,competitors],...[...Object.keys(apps).filter(a=>a!==own),...extra].map(app=>[app,organic])]
-  return tasks.map(([app,kind])=>({app,kind,market:'us'}))
-}
-export async function refreshStore(env:Env,time:number,http:typeof fetch=fetch,regional=false){
-  const policy=await controls(env)
-  if(env.APP_MODE!=='production'||!env.GROWTH_DATAFORSEO_BASIC||!policy||policy.paused||policy.mode<2)return 'Disabled'
-  const week=monday(time)
-  const prev=dayKey(time-(new Date(time*1000).getUTCDay()+6)%7*86400-7*86400)
-  const tasks=await tasksForWeek(env,prev,regional)
-  const prior=regional?[]:await all<{app:string;total:number}>(env,"SELECT app,total FROM aso_snapshots WHERE week=? AND market='us' AND kind='keywords_for_app'",prev)
-  const cached=await all<Task>(env,'SELECT market,app,kind FROM aso_snapshots WHERE week=?',week)
-  const pending=tasks.filter(({market,app,kind})=>!cached.some(r=>r.market===market&&r.app===app&&r.kind===kind))
+  const prior=await all<{app:string;total:number}>(env,"SELECT app,total FROM aso_snapshots WHERE week=? AND market='us' AND kind='keywords_for_app'",prev)
+  const pending:string[][]=[]
+  for(const [app,kind] of tasks){
+    if(!await one(env,"SELECT 1 FROM aso_snapshots WHERE week=? AND market='us' AND app=? AND kind=?",week,app,kind))pending.push([app,kind])
+  }
   await run(env,"DELETE FROM aso_snapshots WHERE week<date(?,'-365 days')",week)
   if(!pending.length)return 'All App Store snapshots cached. No provider calls.'
   const headers={Authorization:keywordAuth(env.GROWTH_DATAFORSEO_BASIC),'Content-Type':'application/json'}
@@ -84,13 +72,10 @@ export async function refreshStore(env:Env,time:number,http:typeof fetch=fetch,r
   const response=await rates.json<{status_code:number;tasks?:{status_code:number;result?:{price?:{dataforseo_labs?:Record<string,{live?:{priority_normal?:unknown}}>}}[]}[]}>().catch(()=>null)
   if(response?.status_code!==20000||response.tasks?.[0]?.status_code!==20000)throw new KeywordFailure('Unverified Apple Labs rate response. No search purchased.')
   const costs=response.tasks?.[0]?.result?.[0]?.price?.dataforseo_labs
-  for(const kind of new Set(pending.map(t=>t.kind)))checkPrice(costs?.[kind]?.live?.priority_normal)
+  for(const kind of [organic,competitors])checkPrice(costs?.[kind]?.live?.priority_normal)
   let count=0
-  const failed=new Set<Market>()
-  for(const {app,kind,market} of pending){
-    if(failed.has(market))continue
-    const region=markets[market]
-    const id=['aso',week,market,kind,app].join(':')
+  for(const [app,kind] of pending){
+    const id=['aso',week,'us',kind,app].join(':')
     const current=await controls(env)
     if(!current||current.paused||current.mode<2)break
     const {limit,ceiling}=requestSize(app,kind,prior.find(r=>r.app===app)?.total)
@@ -98,39 +83,32 @@ export async function refreshStore(env:Env,time:number,http:typeof fetch=fetch,r
     let charged=false
     try{
       const r=await http(base+'dataforseo_labs/apple/'+kind+'/live',{...opts,method:'POST',signal:AbortSignal.timeout(20000),
-        body:JSON.stringify([{app_id:app,limit,location_code:region.location,language_code:region.language}])})
+        body:JSON.stringify([{app_id:app,limit,location_code:2840,language_code:'en'}])})
       if(!r.ok)throw Error()
-      const payload=await r.json<{tasks?:{status_code:number}[]}>()
-      const result=receipt.safeParse(payload)
-      if(!result.success)throw new KeywordFailure('Unexpected Apple Labs receipt '+(Number(payload?.tasks?.[0]?.status_code)||0))
-      const units=Math.ceil(result.data.cost*1e6)
+      const result=receipt.parse(await r.json())
+      const units=Math.ceil(result.cost*1e6)
       await settle(env,id,units)
       charged=true
       if(units>ceiling)throw new KeywordFailure('Unexpected ASO cost. Research paused.')
-      const first=result.data.tasks[0].result[0]
+      const first=result.tasks[0].result[0]
       if((first.items?.length??0)>limit)throw new KeywordFailure('Unexpected ASO volume')
-      const rows=storeSamples(kind,app,first.items??[],market)
-      await run(env,"INSERT OR IGNORE INTO aso_snapshots VALUES(?,?,?,?,?,?,?)",week,market,app,kind,dayKey(time),first.total_count,JSON.stringify(rows))
+      const rows=storeSamples(kind,app,first.items??[])
+      await run(env,"INSERT OR IGNORE INTO aso_snapshots VALUES(?,'us',?,?,?,?,?)",week,app,kind,dayKey(time),first.total_count,JSON.stringify(rows))
       count++
     }catch(e){
       if(!charged)await settle(env,id,null,'failed')
-      if(regional&&e instanceof KeywordFailure&&!e.message.includes('Unexpected ASO cost')){
-        failed.add(market)
-        continue
-      }
       throw new KeywordFailure(e instanceof KeywordFailure?e.message:'Check App Store research receipt. No automatic repeat charge.')
     }
   }
-  if(failed.size)throw new KeywordFailure('Check Apple Labs receipts for '+[...failed].join(', ')+'. No repeat charge.')
   return count+' App Store snapshots saved. Cached or budget-limited requests skipped.'
 }
 
 // Measure actual observed rank changes only. A missing rank means unobserved
 // in this bounded sample. Do not convert it to position 101.
 export const storeQueries={
-  storeTerms:`WITH recent AS (SELECT market,max(week) w FROM aso_snapshots WHERE kind='keywords_for_app' GROUP BY market),
-    rows AS (SELECT s.market,week,w,app,j.value->>'term' term,j.value->>'intent' intent,j.value->>'volume' volume,j.value->>'rank' rank
-      FROM aso_snapshots s JOIN recent USING(market),json_each(s.items) j WHERE kind='keywords_for_app' AND week>=date(w,'-7 days')),
+  storeTerms:`WITH recent AS (SELECT market,max(week) w FROM aso_snapshots WHERE (market='us' AND kind='keywords_for_app') OR kind='native_rank' GROUP BY market),
+    rows AS (SELECT s.market,week,w,CASE WHEN kind='native_rank' THEN j.value->>'app' ELSE s.app END app,j.value->>'term' term,j.value->>'intent' intent,j.value->>'volume' volume,j.value->>'rank' rank
+      FROM aso_snapshots s JOIN recent USING(market),json_each(s.items) j WHERE ((s.market='us' AND kind='keywords_for_app') OR kind='native_rank') AND week>=date(w,'-7 days')),
     current AS (SELECT market,week,term,intent,max(volume) demand,min(CASE WHEN app='6835208218' THEN rank END) ours,
       min(CASE WHEN app!='6835208218' THEN rank END) peer FROM rows WHERE week=w GROUP BY market,week,term,intent),
     ranked AS (SELECT c.market,c.week,c.intent page,c.term keyword,c.demand volume,c.ours rank,p.rank-c.ours gain,c.peer competitor,
@@ -142,6 +120,9 @@ export const storeQueries={
       WHEN '1329237590' THEN 'Coinoscope' WHEN '1551180145' THEN 'LuckyCoin' WHEN '6448227169' THEN 'NoteSnap' ELSE app END appName,
       total ranked,json_array_length(items) relevant FROM aso_snapshots WHERE kind='keywords_for_app'
       ORDER BY week DESC,total DESC LIMIT 64`,
+  storeRegional:`SELECT market,week,app keyword,CASE WHEN kind='native_rank' THEN 'Verified' WHEN total>=8 THEN 'Check provider' ELSE 'Pending' END status,
+    CASE WHEN kind='native_rank' THEN total END trackedApps FROM aso_snapshots WHERE kind IN ('native_pending','native_rank')
+    ORDER BY week DESC,market,app LIMIT 24`,
   storeOverlap:`SELECT j.value->>'id' appleID,j.value->>'common' sharedTerms,j.value->>'average' meanRank
     FROM aso_snapshots,json_each(items) j WHERE kind='app_competitors' AND market='us' AND app='6835208218'
     AND week=(SELECT max(week) FROM aso_snapshots WHERE kind='app_competitors' AND app='6835208218')

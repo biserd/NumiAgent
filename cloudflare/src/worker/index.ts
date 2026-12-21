@@ -1,3 +1,4 @@
+import {pollRegional} from './storeRegional'
 import {languageOf,localized,original} from '../shared/locale'
 import {translateNext} from './translatePages'
 import { agentDiscovery } from './agentDiscovery'
@@ -159,6 +160,7 @@ export default {
     if(event.cron==='*/15 * * * *'){
       ctx.waitUntil(publishWeb(env,time).then(()=>translateNext(env,time)))
       ctx.waitUntil(researchCycle(env,time))
+      ctx.waitUntil(pollRegional(env,time))
       const scheduled=await env.DB.prepare("SELECT 1 FROM engine_jobs LIMIT 1").first()
       if(!scheduled)ctx.waitUntil(tick(env,time,false,true))
       else if(!await env.DB.prepare("SELECT 1 FROM engine_jobs WHERE kind='seo-coverage' LIMIT 1").first()||await pendingVolumes(env,time))ctx.waitUntil(tick(env,time))

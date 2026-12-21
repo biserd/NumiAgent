@@ -50,7 +50,7 @@ test('App Store snapshots use verified rates, deduplicate, and stop at shared li
   assert.match(await refreshStore(env,start,async()=>assert.fail('Cache must skip price lookup')),/cached/)
   assert.equal(calls,6)
   const rows=Object.values(storeQueries).map(sql=>db.prepare(sql).all())
-  assert.deepEqual(rows.map(x=>x.length),[1,5,1])
+  assert.deepEqual(rows.map(x=>x.length),[1,5,0,1])
   assert.equal(rows[0][0].rank,21)
   assert.equal(rows[0][0].competitor,5)
   assert.equal(rows[0][0].gain,null)
@@ -892,7 +892,7 @@ test('Each product page has separate copy for every researched storefront',async
 })
 
 test('Spanish storefronts use distinct evidence, keep accents and never borrow US or stale results',async()=>{
-  const {refreshStore,storeQueries,storeSamples}=await import('../src/worker/storeResearch.ts')
+  const {storeQueries}=await import('../src/worker/storeResearch.ts')
   const {planStore}=await import('../src/worker/storePlanner.ts')
   const {schedule}=await import('../src/worker/growthEngine.ts')
   const {db,env}=memory()
@@ -900,39 +900,55 @@ test('Spanish storefronts use distinct evidence, keep accents and never borrow U
   db.exec('UPDATE engine_control SET mode=3,paused=0')
   Object.assign(env,{APP_MODE:'production',GROWTH_DATAFORSEO_BASIC:'demo:key',GROWTH_LIMITS:JSON.stringify({dataforseo:[2000000,2000000,10000000]})})
   assert.ok(schedule(start,env,2).some(([k])=>k==='aso-native'))
-  const queries={2724:'colección de pesetas',2484:'monedas de 20 pesos',2076:'coleção de cédulas'}
-  const rates={live:{priority_normal:[{cost_type:'per_request',cost:.012},{cost_type:'per_result',cost:.00012}]}}
+  const {researchRegional,pollRegional}=await import('../src/worker/storeRegional.ts')
+  const tariff=cost=>({priority_normal:[{cost_type:'per_request',cost}]})
+  const rates={task_post:tariff(.0012),task_get:{advanced:tariff(0)}}
   let calls=0
-  const raw=(app_id,location_code,language_code,keyword)=>({
-    keyword_data:{keyword,location_code,language_code,keyword_info:{search_volume:120}},
-    ranked_serp_element:{serp_item:{app_id,rank_absolute:location_code===2484?8:2}}
-  })
+  const tasks=[]
   const http=async(url,opts)=>{
-    if(url.endsWith('user_data'))return Response.json({status_code:20000,tasks:[{status_code:20000,result:[{price:{dataforseo_labs:{keywords_for_app:rates}}}]}]})
-    const [{app_id,location_code,language_code,limit}]=JSON.parse(opts.body)
-    assert.equal(language_code,location_code===2076?'pt':'es')
-    assert.equal(limit,100)
-    calls++
-    const items=[queries[location_code],'coin collection','coinsnap monedas','crypto monedas'].map(q=>raw(app_id,location_code,language_code,q))
-    return Response.json({status_code:20000,cost:.01248,tasks:[{status_code:20000,result:[{total_count:4,items}]}]})
+    assert.equal(opts.redirect,'manual')
+    if(url.endsWith('user_data'))return Response.json({status_code:20000,tasks:[{status_code:20000,result:[{price:{app_data:{app_searches:rates}}}]}]})
+    if(url.endsWith('task_post')){
+      calls++
+      for(const data of JSON.parse(opts.body)){
+        assert.equal(data.language_code,data.location_code===2076?'pt':'es')
+        assert.equal(data.depth,100)
+        tasks.push({id:crypto.randomUUID(),status_code:20100,data})
+      }
+      return Response.json({cost:.0288,status_code:20000,tasks})
+    }
+    const {id,data}=tasks.find(t=>url.endsWith(t.id))
+    const item={type:'app_store_search_organic',app_id:'1634551626',rank_absolute:data.location_code===2484?8:2}
+    const result={...data,items:[item,{...item,app_id:'123456'}]}
+    if(data.keyword==='monedas mexicanas')result.location_code=2724
+    return Response.json({status_code:20000,cost:0,tasks:[{id,status_code:20000,result:[result]}]})
   }
-  // Even a valid receipt may not be used for the wrong market or language.
-  for(const sample of [raw('6835208218',2724,'es','pesetas'),raw('6835208218',2484,'en','pesos')]){
-    assert.throws(()=>storeSamples('keywords_for_app','6835208218',[sample],'mx'),/market/)
-  }
-  await refreshStore(env,start,http,true)
-  assert.equal(calls,15)
-  await refreshStore(env,start,()=>assert.fail('cached'),true)
+  rates.task_post=tariff(.01)
+  await assert.rejects(researchRegional(env,start,http),/pricing changed/)
+  assert.equal(calls,0)
+  rates.task_post=tariff(.0012)
+  await researchRegional(env,start,http)
+  assert.equal(calls,1)
+  assert.equal(tasks.length,24)
+  await pollRegional(env,start,http)
+  await researchRegional(env,start,http)
+  assert.equal(calls,1)
   const rows=db.prepare(storeQueries.storeTerms).all()
-  assert.equal(rows.length,3)
-  const {metadata,targets}=planStore(rows,[],start)
-  assert.equal(targets.length,3)
-  assert.deepEqual(metadata.map(x=>x.keywords),['','colección,pesetas','pesos','coleção'])
+  assert.equal(rows.length,23)
+  assert.equal(rows.find(r=>r.market==='es'&&r.keyword==='numismática').competitor,2)
+  assert.equal(rows.find(r=>r.market==='mx'&&r.keyword==='numismática').competitor,8)
+  assert.ok(rows.every(r=>r.volume===null&&r.rank===null))
+  const {metadata}=planStore(rows,[],start)
+  assert.equal(metadata[0].keywords,'')
+  assert.match(metadata[1].keywords,/pesetas/)
+  assert.match(metadata[2].keywords,/pesos/)
+  assert.match(metadata[3].keywords,/coleção/)
+  assert.doesNotMatch(metadata[2].keywords,/pesetas|mexicanas/)
   assert.ok(planStore(rows,[],start+604800).metadata.every(m=>!m.keywords))
   assert.ok(planStore(rows.filter(r=>r.market==='es'),[],start).metadata.find(r=>r.locale==='es-MX').keywords==='')
-  assert.equal(db.prepare("SELECT sum(units) n FROM engine_spend").get().n,360000)
-  db.exec("INSERT INTO engine_spend VALUES('other','research-ai','2026-12-21',9620000,NULL,'USD micros','reserved')")
-  await refreshStore(env,start+604800,http,true)
-  assert.equal(calls,15)
+  assert.equal(db.prepare("SELECT sum(units) n FROM engine_spend").get().n,28800)
+  db.exec("INSERT INTO engine_spend VALUES('other','research-ai','2026-12-21',9950000,NULL,'USD micros','reserved')")
+  await researchRegional(env,start+604800,http)
+  assert.equal(calls,1)
   db.close()
 })

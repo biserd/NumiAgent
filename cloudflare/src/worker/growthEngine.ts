@@ -1,3 +1,4 @@
+import {researchRegional} from './storeRegional'
 import {refreshStore} from './storeResearch'
 import {all,run,one,type Env} from './core'
 import {dayKey,daySeconds,monday} from '../shared/learning'
@@ -54,7 +55,7 @@ async function measuredResearch(env:Env,time:number){
 }
 async function perform(env:Env,kind:string,time:number,exploration:number){
   switch(kind){
-    case 'aso-native':return refreshStore(env,time,fetch,true)
+    case 'aso-native':return researchRegional(env,time)
     case 'aso':return refreshStore(env,time)
     case 'google':case 'apple':case 'bing':case 'dataforseo':return collect(env,kind,time)
     case 'expand-keywords':{

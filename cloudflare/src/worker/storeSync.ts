@@ -1,3 +1,4 @@
+import {refreshStore} from './storeResearch'
 import {createRemoteJWKSet,jwtVerify} from 'jose'
 import {z} from 'zod'
 import {body,digest,fail,now,type WebContext,type Env} from './core'
@@ -19,12 +20,17 @@ export async function receiveStore(c:WebContext){
   if(c.env.APP_MODE!=='production')return fail(403,'Production only')
   const bearer=c.req.header('Authorization')?.match(/^Bearer (\S{10,16000})$/)?.[1]
   if(!bearer)return fail(403,'Workflow required')
-  const data=await body(c,payload)
+  const data=await body(c,z.union([payload,z.object({operation:z.literal('native-research')}).strict()]))
   const proof=await jwtVerify(bearer,keys,{issuer:'https://token.actions.githubusercontent.com',
     audience:'https://numiagent.com/aso/'+await digest(JSON.stringify(data)),algorithms:['RS256'],maxTokenAge:300}).catch(()=>null)
   if(!proof?.payload.iat||!trustedWorkflow(proof.payload))return fail(403,'Workflow required')
   const at=proof.payload.iat
-  if(at>now()+30||new Set(data.pages.map(p=>p.intent)).size!==data.pages.length||
+  if(at>now()+30)return fail(400,'Invalid timestamp')
+  if('operation' in data){
+    if(proof.payload.event_name!=='workflow_dispatch')return fail(403,'Manual dispatch required')
+    return c.json({ok:true,summary:await refreshStore(c.env,now(),fetch,true)})
+  }
+  if(new Set(data.pages.map(p=>p.intent)).size!==data.pages.length||
     data.results.some(r=>r.day>dayKey(at)||r.day<dayKey(at-40*daySeconds)))return fail(400,'Invalid report')
   await syncStore(c.env,data,at)
   return c.json({ok:true})

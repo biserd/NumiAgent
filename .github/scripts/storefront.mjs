@@ -48,7 +48,9 @@ const appRel={app:relationship('apps',app)}
 const published=versions.find(v=>['READY_FOR_SALE','READY_FOR_DISTRIBUTION'].includes(v.attributes.appStoreState))
 let target=versions.find(v=>v.attributes.versionString==='1.0.1')
 async function inspect(page){
-  const [v]=await api('/v1/appCustomProductPages/'+page.id+'/appCustomProductPageVersions')
+  const revisions=await api('/v1/appCustomProductPages/'+page.id+'/appCustomProductPageVersions')
+  // A pending localization does not replace the public page until approval.
+  const v=(process.env.OPERATION==='sync'&&revisions.find(r=>r.attributes.state==='APPROVED'))||revisions[0]
   if(!v){console.log('No version',page.attributes.name);return}
   const locales=await api('/v1/appCustomProductPageVersions/'+v.id+'/appCustomProductPageLocalizations')
   console.log('Page status',page.attributes.name,v.attributes.state,locales.map(l=>l.attributes.locale).join(','),page.attributes.url)
@@ -71,10 +73,11 @@ if(process.env.OPERATION==='prepare'){
   }
 }
 if(process.env.OPERATION==='status')for(const p of pages)await inspect(p)
-if(process.env.OPERATION==='sync'){
+if(['sync','research'].includes(process.env.OPERATION)){
   if(!published)throw Error('No public iOS version')
+  const research=process.env.OPERATION==='research'
   const states=[]
-  for(const [intent,name] of specs){
+  if(!research)for(const [intent,name] of specs){
     const page=pages.find(p=>p.attributes.name===name)
     if(!page)continue
     const result=await inspect(page)
@@ -90,8 +93,8 @@ if(process.env.OPERATION==='sync'){
     }
     states.push({intent,ppid,status,visible,verified})
   }
-  const {reports,results}=await appleMetrics(path=>api('/v1/'+path,'GET',undefined,true),specs)
-  const data=JSON.stringify({version:published.attributes.versionString,reports,pages:states,results})
+  const {reports,results}=research?{}:await appleMetrics(path=>api('/v1/'+path,'GET',undefined,true),specs)
+  const data=JSON.stringify(research?{operation:"native-research"}:{version:published.attributes.versionString,reports,pages:states,results})
   const audience='https://numiagent.com/aso/'+createHash('sha256').update(data).digest('hex')
   const oidc=new URL(process.env.ACTIONS_ID_TOKEN_REQUEST_URL)
   oidc.searchParams.set('audience',audience)
@@ -101,5 +104,6 @@ if(process.env.OPERATION==='sync'){
   const response=await fetch('https://numiagent.com/api/v1/internal/store-results',{method:'POST',redirect:'error',
     headers:{'Content-Type':'application/json',Authorization:'Bearer '+value},body:data,signal:AbortSignal.timeout(20000)})
   if(!response.ok)throw Error('Store sync unavailable '+response.status)
-  console.log('Synchronized',states.length,'pages with',results.length,'daily totals. Reports:',reports)
+  if(research)console.log('Native research',(await response.json()).summary)
+  else console.log('Synchronized',states.length,'pages with',results.length,'daily totals. Reports:',reports)
 }

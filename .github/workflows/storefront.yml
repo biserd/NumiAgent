@@ -8,7 +8,7 @@ on:
         required: true
         type: choice
         default: status
-        options: [status, prepare, sync]
+        options: [status, prepare, sync, research]
 permissions:
   contents: read
   id-token: write

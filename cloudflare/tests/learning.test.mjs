@@ -442,12 +442,12 @@ test('Store plans prioritize opportunities without inventing ranks, claims or br
   assert.deepEqual(requestSize('1329237590','keywords_for_app',555),{limit:600,ceiling:84000})
   assert.equal(requestSize('1329237590','keywords_for_app',2400).limit,1000)
   assert.equal(requestSize('123456789','keywords_for_app',555).limit,100)
-  const term={page:'Collection',volume:472,rank:null,gain:null,competitor:2}
+  const term={market:'us',week:monday(Date.now()/1000),page:'Collection',volume:472,rank:null,gain:null,competitor:2}
   const terms=['coin collection','coin grading','coinsnap coin identifier','coin values','coin shop'].map(keyword=>({...term,keyword}))
   const a=planStore(terms,[])
   assert.deepEqual(a.targets.map(r=>r.keyword),['coin collection'])
   assert.equal(a.metadata.length,4)
-  assert.equal(a.pages.length,5)
+  assert.equal(a.pages.length,20)
   for(const row of a.metadata){
     assert.ok(Buffer.byteLength(row.keywords)<=100&&row.name.length<=30&&row.subtitle.length<=30)
     assert.doesNotMatch(row.keywords,/coinsnap|grading|values/)
@@ -878,4 +878,61 @@ test('localized publication uses a live edition, one reservation and the shared 
   assert.equal(await pageDictionary(env,path),null)
   db.exec("DELETE FROM growth_guides")
   assert.equal((await pageDictionary(env,path))[record.title],undefined)
+})
+
+test('Each product page has separate copy for every researched storefront',async()=>{
+  const {markets}=await import('../src/worker/storeMarkets.ts')
+  const specs=JSON.parse(readFileSync('../storefront/pages.json','utf8'))
+  assert.equal(new Set(specs.map(([intent])=>intent)).size,5)
+  for(const [,,copy] of specs){
+    assert.deepEqual(Object.keys(copy).sort(),Object.values(markets).map(m=>m.locale).sort())
+    assert.equal(new Set(Object.values(copy)).size,4)
+    for(const text of Object.values(copy))assert.ok(text.trim().length>0&&text.length<=170)
+  }
+})
+
+test('Spanish storefronts use distinct evidence, keep accents and never borrow US or stale results',async()=>{
+  const {refreshStore,storeQueries,storeSamples}=await import('../src/worker/storeResearch.ts')
+  const {planStore}=await import('../src/worker/storePlanner.ts')
+  const {schedule}=await import('../src/worker/growthEngine.ts')
+  const {db,env}=memory()
+  const start=Date.parse('2026-12-21T10:00:00Z')/1000
+  db.exec('UPDATE engine_control SET mode=3,paused=0')
+  Object.assign(env,{APP_MODE:'production',GROWTH_DATAFORSEO_BASIC:'demo:key',GROWTH_LIMITS:JSON.stringify({dataforseo:[2000000,2000000,10000000]})})
+  assert.ok(schedule(start,env,2).some(([k])=>k==='aso-native'))
+  const queries={2724:'colección de pesetas',2484:'monedas de 20 pesos',2076:'coleção de cédulas'}
+  const rates={live:{priority_normal:[{cost_type:'per_request',cost:.012},{cost_type:'per_result',cost:.00012}]}}
+  let calls=0
+  const raw=(app_id,location_code,language_code,keyword)=>({
+    keyword_data:{keyword,location_code,language_code,keyword_info:{search_volume:120}},
+    ranked_serp_element:{serp_item:{app_id,rank_absolute:location_code===2484?8:2}}
+  })
+  const http=async(url,opts)=>{
+    if(url.endsWith('user_data'))return Response.json({status_code:20000,tasks:[{status_code:20000,result:[{price:{dataforseo_labs:{keywords_for_app:rates}}}]}]})
+    const [{app_id,location_code,language_code,limit}]=JSON.parse(opts.body)
+    assert.equal(language_code,location_code===2076?'pt':'es')
+    assert.equal(limit,100)
+    calls++
+    const items=[queries[location_code],'coin collection','coinsnap monedas','crypto monedas'].map(q=>raw(app_id,location_code,language_code,q))
+    return Response.json({status_code:20000,cost:.01248,tasks:[{status_code:20000,result:[{total_count:4,items}]}]})
+  }
+  // Even a valid receipt may not be used for the wrong market or language.
+  for(const sample of [raw('6835208218',2724,'es','pesetas'),raw('6835208218',2484,'en','pesos')]){
+    assert.throws(()=>storeSamples('keywords_for_app','6835208218',[sample],'mx'),/market/)
+  }
+  await refreshStore(env,start,http,true)
+  assert.equal(calls,15)
+  await refreshStore(env,start,()=>assert.fail('cached'),true)
+  const rows=db.prepare(storeQueries.storeTerms).all()
+  assert.equal(rows.length,3)
+  const {metadata,targets}=planStore(rows,[],start)
+  assert.equal(targets.length,3)
+  assert.deepEqual(metadata.map(x=>x.keywords),['','colección,pesetas','pesos','coleção'])
+  assert.ok(planStore(rows,[],start+604800).metadata.every(m=>!m.keywords))
+  assert.ok(planStore(rows.filter(r=>r.market==='es'),[],start).metadata.find(r=>r.locale==='es-MX').keywords==='')
+  assert.equal(db.prepare("SELECT sum(units) n FROM engine_spend").get().n,360000)
+  db.exec("INSERT INTO engine_spend VALUES('other','research-ai','2026-12-21',9620000,NULL,'USD micros','reserved')")
+  await refreshStore(env,start+604800,http,true)
+  assert.equal(calls,15)
+  db.close()
 })

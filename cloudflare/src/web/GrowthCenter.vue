@@ -97,8 +97,8 @@ onMounted(()=>load())
           <pre>{{JSON.stringify(JSON.parse(String(i.inputs)),null,2)}}</pre></details>
       </template>
       <section v-if="page==='App Store'">
-        <h2>{{ $t("US App Store search") }}</h2>
-        <p>{{ $t("US estimates from DataForSEO. We sample up to 1,000 terms per core app and 100 per additional competitor. The table shows up to 100 terms. Volume is estimated monthly demand. Positive gains mean a better rank than last week. A blank rank means the term was outside our sample or data was unavailable.") }}</p>
+        <h2>{{ $t("App Store research by market") }}</h2>
+        <p>{{ $t("Each storefront needs its own weekly keyword sample. Without local evidence, proposals stay blank. Volume is estimated monthly demand from DataForSEO. A blank rank means no observation.") }}</p>
         <p>{{ $t("Higher priority reflects demand, competitor rank, our recent movement and available page results. Proposals are private. Apple reviews listing changes.") }}</p>
       </section>
       <SeoDesk v-if="page==='SEO desk'" :rows="data.seo" :terms="data.related" :busy="busy" :active="data.policy.mode===3&&!data.policy.paused" @decide="load"/>

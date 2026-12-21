@@ -1,4 +1,4 @@
-import {refreshStore} from './storeResearch'
+import {researchRegional} from './storeRegional'
 import {createRemoteJWKSet,jwtVerify} from 'jose'
 import {z} from 'zod'
 import {body,digest,fail,now,type WebContext,type Env} from './core'
@@ -28,7 +28,7 @@ export async function receiveStore(c:WebContext){
   if(at>now()+30)return fail(400,'Invalid timestamp')
   if('operation' in data){
     if(proof.payload.event_name!=='workflow_dispatch')return fail(403,'Manual dispatch required')
-    return c.json({ok:true,summary:await refreshStore(c.env,now(),fetch,true)})
+    return c.json({ok:true,summary:await researchRegional(c.env,now())})
   }
   if(new Set(data.pages.map(p=>p.intent)).size!==data.pages.length||
     data.results.some(r=>r.day>dayKey(at)||r.day<dayKey(at-40*daySeconds)))return fail(400,'Invalid report')
